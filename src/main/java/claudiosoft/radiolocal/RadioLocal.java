@@ -218,20 +218,21 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("Richiesta", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                SwingUtilities.invokeLater(new Runnable() {
-                    @Override
-                    public void run() {
-                        RequestDialog dlg = new RequestDialog(library, service);
-                        dlg.setVisible(true);
-                    }
-                });
-            }
-        });
+        //TODO maybe restore in future...
+//        trayManager.addMenuItem("Richiesta", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                SwingUtilities.invokeLater(new Runnable() {
+//                    @Override
+//                    public void run() {
+//                        RequestDialog dlg = new RequestDialog(library, service);
+//                        dlg.setVisible(true);
+//                    }
+//                });
+//            }
+//        });
 
-        trayManager.addMenuItem("Sfoglia cartella", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("Seleziona cartella", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 SwingUtilities.invokeLater(new Runnable() {

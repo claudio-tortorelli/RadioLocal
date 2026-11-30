@@ -35,14 +35,6 @@ public class LibraryScanner {
         this.dbFile = root.resolve("library.db");
     }
 
-    public Path getRoot() {
-        return root;
-    }
-
-    public void setRoot(Path root) {
-        this.root = root;
-    }
-
     public Library scan() throws IOException, SQLException {
         return scan(false);
     }

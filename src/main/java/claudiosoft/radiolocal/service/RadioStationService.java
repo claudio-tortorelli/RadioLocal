@@ -31,11 +31,11 @@ public class RadioStationService {
     private static final BasicLogger LOG = RadioLocal.logger;
 
     private final Config config;
-    private final PlaylistManager playlist;
+    private PlaylistManager playlist;
     private final AudioPlayer player;
     private final SpeakerEngine speaker;
     private final TrayIconManager tray;
-    private final LibraryScanner libraryScanner;
+    private LibraryScanner libraryScanner;
     private final BlockingQueue<Track> requestQueue = new LinkedBlockingQueue<>();
     private final AnnouncementEngine announcementEngine;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
@@ -284,8 +284,8 @@ public class RadioStationService {
     }
 
     public void setLibraryRoot(Path rootPath) throws IOException, SQLException {
-        libraryScanner.setRoot(rootPath);
-        Library lib = libraryScanner.scan();
-
+        libraryScanner = new LibraryScanner(rootPath);
+        Library lib = libraryScanner.scan(true); // this will rebuild local library, TODO should be optional
+        playlist = new PlaylistManager(lib.getAllTracks());
     }
 }
