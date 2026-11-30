@@ -20,6 +20,7 @@ import claudiosoft.radiolocal.speaker.announcement.ArtistInfoProvider;
 import claudiosoft.radiolocal.speaker.announcement.NewsProvider;
 import claudiosoft.radiolocal.speaker.announcement.WeatherProvider;
 import claudiosoft.radiolocal.tray.TrayIconManager;
+import claudiosoft.radiolocal.ui.FolderPopup;
 import claudiosoft.radiolocal.ui.RequestDialog;
 import java.io.File;
 import java.io.IOException;
@@ -27,6 +28,7 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import javax.swing.SwingUtilities;
 import marytts.exceptions.MaryConfigurationException;
 
@@ -138,7 +140,7 @@ public class RadioLocal {
         announcementEngine = new AnnouncementEngine(providers, globalMinInterval);
 
         // 6. Servizio Radio (Il coordinatore)
-        service = new RadioStationService(config, playlist, player, speaker, trayManager, library, announcementEngine);
+        service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine);
     }
 
     /**
@@ -224,6 +226,25 @@ public class RadioLocal {
                     public void run() {
                         RequestDialog dlg = new RequestDialog(library, service);
                         dlg.setVisible(true);
+                    }
+                });
+            }
+        });
+
+        trayManager.addMenuItem("Sfoglia cartella", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Optional<Path> path = FolderPopup.showDialog(null, Path.of(config.get("main", "root")));
+                            if (path.isPresent() && !path.isEmpty()) {
+                                service.setLibraryRoot(path.get());
+                            }
+                        } catch (CTException | IOException | SQLException ex) {
+                            logger.error(ex.getMessage(), ex);
+                        }
                     }
                 });
             }
