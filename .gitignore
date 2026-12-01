@@ -33,3 +33,5 @@ dist/JNativeHook.x86_64.dll
 downloads/
 resource/ffmpeg/
 resource/yt-dlp.exe
+radiolocal_config.txt
+audioRoot/library.db

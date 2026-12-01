@@ -21,9 +21,10 @@ import claudiosoft.radiolocal.speaker.announcement.NewsProvider;
 import claudiosoft.radiolocal.speaker.announcement.WeatherProvider;
 import claudiosoft.radiolocal.tray.TrayIconManager;
 import claudiosoft.radiolocal.ui.FolderPopup;
-import claudiosoft.radiolocal.ui.RequestDialog;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -86,8 +87,15 @@ public class RadioLocal {
      */
     private static void init() throws CTException, IOException, SQLException, MaryConfigurationException {
         // 1. Configurazione e Logger
-        config = new Config(new File("radiolocal.cfg"), false);
-        File logFile = new File(config.get("logger", "file", "radiolocal.log"));
+        File configFile = new File(RadioConst.CONFIG_FILE);
+        if (!configFile.exists()) {
+            writeDefaultConfig();
+        }
+
+        config = new Config(configFile, false);
+
+        new File("./log").mkdirs();
+        File logFile = new File(RadioConst.LOG_FILE);
         LogLevel logLevel = LogLevel.valueOf(config.get("logger", "level", "NORMAL"));
         logger = BasicLogger.get(logLevel, "RadioLocal", logFile);
 
@@ -257,29 +265,28 @@ public class RadioLocal {
             }
         });
 
-        // Annunci Forzati
-        trayManager.addMenuItem("Forza Meteo", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                service.forceWeather();
-            }
-        });
-
-        trayManager.addMenuItem("Forza Info Artista", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                service.forceArtistInfo();
-            }
-        });
-
-        trayManager.addMenuItem("Forza News", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                service.forceNews();
-            }
-        });
-
-        trayManager.addMenuItem("Informazioni", new java.awt.event.ActionListener() {
+//        // Annunci Forzati
+//        trayManager.addMenuItem("Forza Meteo", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.forceWeather();
+//            }
+//        });
+//
+//        trayManager.addMenuItem("Forza Info Artista", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.forceArtistInfo();
+//            }
+//        });
+//
+//        trayManager.addMenuItem("Forza News", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.forceNews();
+//            }
+//        });
+        trayManager.addMenuItem("Informazioni sul brano", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 service.info();
@@ -292,6 +299,22 @@ public class RadioLocal {
             }
         });
 
+        trayManager.addMenuItem("Configurazione", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                try {
+                    java.awt.Desktop.getDesktop().edit(new File(RadioConst.CONFIG_FILE));
+                } catch (IOException ex) {
+                    logger.error("unable to open configuration file");
+                }
+            }
+        });
+
+        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
         // Esci
         trayManager.addMenuItem("Esci", new java.awt.event.ActionListener() {
             @Override
@@ -300,5 +323,96 @@ public class RadioLocal {
                 System.exit(0);
             }
         });
+    }
+
+    /**
+     * write the basic config file
+     */
+    private static void writeDefaultConfig() throws FileNotFoundException {
+        String basicConf = """
+                        ##### File di configurazione di RadioLocal - 1.1.0
+
+                        # -------------------------------------------------
+                        #  Main
+                        # -------------------------------------------------
+                        [main]
+                        root = ./audioRoot
+                        startVolume = 10
+                        volumeStep = 5
+                        enableSpeaker = false
+                        speakerType = marytts
+                        enableHotKeys = true
+                        showBalloon = true
+
+                        # -------------------------------------------------
+                        #  Logger
+                        # -------------------------------------------------
+                        [logger]
+                        level = NORMAL
+
+                        # -------------------------------------------------
+                        #  TTS –  eSpeak
+                        # -------------------------------------------------
+                        [espeak]
+                        # Percorso assoluto o relativo dell’eseguibile espeak (se non è nel PATH)
+                        path = "C:/Program Files/eSpeak NG/espeak-ng.exe"
+
+                        # Voce da usare (it, en-us, …). Il formato è quello di eSpeak:
+                        #   <lang>+<variant>   (es. it+f2 = voce femminile italiana)
+                        voice = it+f2
+
+                        # Velocità parole (default 130; valori 80-450)
+                        speed = 130
+
+                        # -------------------------------------------------
+                        #  TTS –  MaryTTS
+                        # -------------------------------------------------
+                        [marytts]
+                        # URL del server MaryTTS (di default è il server che parte con “java -jar marytts-5.2.jar”)
+                        url = http://localhost:59125/process
+
+                        # Voce da usare (es. it_IT+marc oppure en_US+alan)
+                        voice = istc-lucia-hsmm
+
+                        # Tipo di output (WAVE_FILE è quello più semplice da riprodurre)
+                        output = audio/WAVE_FILE
+
+                        # -----------------------------------------------------------------
+                        #  Jingle
+                        # -----------------------------------------------------------------
+                        [jingle]
+                        enabled = true
+                        folder = ./jingle
+                        interval =
+
+                        # -----------------------------------------------------------------
+                        #  Global announcements
+                        # -----------------------------------------------------------------
+                        global_min_interval = 600
+
+                        # -----------------------------------------------------------------
+                        #  Meteo (OpenWeatherMap)
+                        # -----------------------------------------------------------------
+                        [weather]
+                        enabled = false
+                        location = Arezzo,IT
+                        apiKey = 3d0f4f2a5ed152fa7a358e31e5ef146f
+                        interval = 1
+
+                        # -----------------------------------------------------------------
+                        #  Artist info
+                        # -----------------------------------------------------------------
+                        [artist]
+                        enabled = false
+
+                        # -----------------------------------------------------------------
+                        #  News
+                        # -----------------------------------------------------------------
+                        [news]
+                        enabled = false
+                        """;
+        try (PrintWriter out = new PrintWriter(RadioConst.CONFIG_FILE)) {
+            out.println(basicConf);
+        }
     }
 }
