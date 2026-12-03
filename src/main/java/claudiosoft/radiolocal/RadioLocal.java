@@ -396,7 +396,7 @@ public class RadioLocal {
                         [weather]
                         enabled = false
                         location = Arezzo,IT
-                        apiKey = 3d0f4f2a5ed152fa7a358e31e5ef146f
+                        apiKey = 
                         interval = 1
 
                         # -----------------------------------------------------------------
