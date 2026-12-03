@@ -1,65 +1,65 @@
 todo
 -----------
-speaker ollama
+*speaker ollama utilizzo dei modelli ollama parlati
 
-coda riproduzione su file log separato
+**coda riproduzione su file log separato
 
-provider implementati sempre da ollama con modello locale
+**rolling log
 
-pubblicità simulate
+*provider implementati sempre da ollama con modello locale
 
-richieste alla radio
+*pubblicità simulate
 
-pianificazione palinsesto, con orario calcolato per le trasmissioni
+**ripristina richieste alla radio
 
-salvare il path assoluto del brano sul log
+*pianificazione palinsesto, con orario calcolato per le trasmissioni
 
-se in fase di play mancano informazioni, andare a integrarle durante la play su internet
+**visualizzazione palinsesto
 
-aggiungere brano corrente come preferito oppure fornire voto 1-10
+*salvare il path assoluto del brano sul log
 
-richiamare previsioni tempo o news in modo forzato
+**se in fase di play mancano informazioni, andare a integrarle da web durante la play 
 
-gestione eccezioni e eccezioni startup (es. root non presente, brano non trovato)
+**aggiungere/rimuovere brano corrente come preferito oppure fornire voto 1-10 
 
-gestione dei jingle con un jingle provider
+*definizione priorità sulla lista brani 
 
-interfaccia web per lo stream
+*play lista virtuale preferiti
 
-app app android per sentire lo stream
+*richiamare previsioni tempo o news in modo forzato
 
-memorizzazione dello stato di conf e playlist alla chiusura
+***gestione eccezioni e eccezioni startup (es. root non presente, brano non trovato)
 
-meteo con provider su parsing arezzo meteo
+***gestione dei jingle con un jingle provider
 
-skip per annuncio se certi brani sono incompleti
+*interfaccia web per lo stream
 
-utilizzo dei modelli ollama parlati
+*app android per sentire lo stream
 
-editor di classificazione delle canzoni a db
+*meteo con provider su parsing arezzo meteo
 
-non dovrebbe eseguire solo le canzoni sequenzialmente shuffled, o meglio, ogni tot dovrebbe eseguire un nuovo shuffle
+*skip per annuncio se certi brani sono incompleti
 
-play per artista
+**editor di classificazione delle canzoni a db
 
-printare sul log, console e baloon anche la durata brano
+**non dovrebbe eseguire solo le canzoni sequenzialmente shuffled, o meglio, ogni tot dovrebbe eseguire un nuovo shuffle
 
-Annunci testuali, supporto push e lettura programmata per orario o dopo tot canzoni
+**play per artista
 
-Apertura cartella canzone corrente
+**printare sul log, console e baloon anche la durata brano
 
-Reindicizzazione forzata su canzoni aggiornate, aggiunta, modifica e rimozione
+*Annunci testuali, supporto push e lettura programmata per orario o dopo tot canzoni
 
-Gestione del genere musicale o della raccolta
+**Rebuild forzato library corrente
 
-Definizione del pattern delle cartelle custom da conf e non solo fisso
-    possibilità di definire un override sul path template con un file apposito e sintassi, dentro la cartella root
+*Gestione del genere musicale o della raccolta
 
-App android e hosting anonimo
+**Definizione del pattern delle cartelle custom da conf e non solo fisso - possibilità di definire un override sul path template con un file apposito e sintassi, dentro la cartella root
 
-Jingle e rradiolocal su suno o simile
+**Jingle e rradiolocal su suno o simile
 
-aprire e gestire più library
+***includere funzione di download da url youtube e salvataggio nella cartella che viene selezionata col solito dialogo
+
 
 
 improvements db
