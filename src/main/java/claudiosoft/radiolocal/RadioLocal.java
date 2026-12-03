@@ -21,10 +21,13 @@ import claudiosoft.radiolocal.speaker.announcement.NewsProvider;
 import claudiosoft.radiolocal.speaker.announcement.WeatherProvider;
 import claudiosoft.radiolocal.tray.TrayIconManager;
 import claudiosoft.radiolocal.ui.FolderPopup;
+import claudiosoft.radiolocal.ui.HelpDialog;
+import java.awt.Frame;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -293,6 +296,13 @@ public class RadioLocal {
             }
         });
 
+//        trayManager.addMenuItem("Scarica un brano", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.info();
+//            }
+//        });
+
         trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -313,6 +323,32 @@ public class RadioLocal {
         trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
+        trayManager.addMenuItem("Help", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                logger.info("Visualizza l'help");
+                SwingUtilities.invokeLater(() -> {
+                    // Frame invisibile necessario per il dialogo modale
+                    Frame frame = new Frame();
+                    frame.setVisible(false);
+
+                    // Simulazione del click nel menu della TrayIcon
+                    File helpFile = new File("help.md");
+                    if (!helpFile.exists()) {
+                        logger.error("no help file");
+                        return;
+                    }
+                    String helpContent;
+                    try {
+                        helpContent = Files.readString(helpFile.toPath());
+                        HelpDialog help = new HelpDialog(frame, helpContent);
+                        help.setVisible(true);
+                    } catch (IOException ex) {
+                        logger.error(ex.getMessage(), ex);
+                    }
+                });
             }
         });
         // Esci
