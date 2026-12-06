@@ -22,6 +22,8 @@ import claudiosoft.radiolocal.speaker.announcement.WeatherProvider;
 import claudiosoft.radiolocal.tray.TrayIconManager;
 import claudiosoft.radiolocal.ui.FolderPopup;
 import claudiosoft.radiolocal.ui.HelpDialog;
+import claudiosoft.radiolocal.ui.LinkInputDialog;
+import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
 import java.awt.Frame;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -33,6 +35,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import marytts.exceptions.MaryConfigurationException;
 
@@ -52,6 +55,8 @@ public class RadioLocal {
     private static SpeakerEngine speaker;
     private static AnnouncementEngine announcementEngine;
     private static RadioStationService service;
+
+    private static boolean dialogOpen = false;
 
     public static void main(String[] args) {
         try {
@@ -242,6 +247,40 @@ public class RadioLocal {
 //                });
 //            }
 //        });
+
+        File ffmpeg = new File("./resource/ffmpeg/bin/ffmpeg.exe");
+        File yt = new File("./resource/yt-dlp.exe");
+        if ((yt.exists() || ffmpeg.exists()) && !dialogOpen) {
+        trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            dialogOpen = true;
+
+                            LinkInputDialog inputDlg = new LinkInputDialog();
+                            String link = inputDlg.show(null, "Inserisci link", "Link o testo:");
+                            if (link.isEmpty()) {
+                                return;
+                            }
+                            new File("downloads").mkdir();
+                            logger.info("starting download " + link);
+                            YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of("downloads"));
+                            downloader.downloadMp3(link);
+                            logger.info("donwload finished");
+                            JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
+                        } catch (IOException | InterruptedException ex) {
+                            logger.error(ex.getMessage(), ex);
+                        } finally {
+                            dialogOpen = false;
+                        }
+                    }
+                });
+            }
+            });
+        }
 
         trayManager.addMenuItem("Seleziona cartella", new java.awt.event.ActionListener() {
             @Override

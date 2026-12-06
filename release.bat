@@ -25,6 +25,7 @@ mkdir "%TARGET%/audioRoot"
 mkdir "%TARGET%/dist"
 mkdir "%TARGET%/audioRoot/downloads"
 mkdir "%TARGET%/audioRoot/sample"
+mkdir "%TARGET%/resource"
 
 rem Copia i file locali in dist.
 copy /y "start.bat" "%TARGET%"
