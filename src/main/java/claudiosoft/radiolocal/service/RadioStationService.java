@@ -8,11 +8,15 @@ import claudiosoft.radiolocal.model.Library;
 import claudiosoft.radiolocal.model.Track;
 import claudiosoft.radiolocal.player.AudioPlayer;
 import claudiosoft.radiolocal.player.PlaylistManager;
+import claudiosoft.radiolocal.scanner.LibraryScanner;
 import claudiosoft.radiolocal.speaker.SpeakerEngine;
 import claudiosoft.radiolocal.speaker.announcement.*;
 import claudiosoft.radiolocal.tray.TrayIconManager;
 import java.awt.EventQueue;
 import java.awt.TrayIcon;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,12 +31,12 @@ public class RadioStationService {
     private static final BasicLogger LOG = RadioLocal.logger;
 
     private final Config config;
-    private final PlaylistManager playlist;
+    private PlaylistManager playlist;
     private final AudioPlayer player;
     private final SpeakerEngine speaker;
     private final TrayIconManager tray;
-    private final Library library;                       // *** nuova ***
-    private final BlockingQueue<Track> requestQueue = new LinkedBlockingQueue<>(); // *** nuova ***
+    private LibraryScanner libraryScanner;
+    private final BlockingQueue<Track> requestQueue = new LinkedBlockingQueue<>();
     private final AnnouncementEngine announcementEngine;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
 
@@ -59,13 +63,13 @@ public class RadioStationService {
     // 3) costruttore completo (inclusa la Library)
     public RadioStationService(Config config, PlaylistManager pl,
             AudioPlayer plr, SpeakerEngine speaker,
-            TrayIconManager tr, Library lib, AnnouncementEngine engine) throws CTException {
+            TrayIconManager tr, LibraryScanner libScanner, AnnouncementEngine engine) throws CTException {
         this.config = config;
         this.playlist = pl;
         this.player = plr;
         this.speaker = speaker; // può essere null (senza funzionalità richiesta)
         this.tray = tr;
-        this.library = lib;
+        this.libraryScanner = libScanner;
         this.announcementEngine = engine; // può essere null (senza funzionalità richiesta)
         this.player.setVolume(config.getInt("main", "startVolume", "50"));
     }
@@ -126,6 +130,11 @@ public class RadioStationService {
                 }
 
                 LOG.info("-- RIPRODOTTO: %s | %s (%s)".formatted(track.getArtist(), track.getTitle(), track.getAlbum()));
+                try {
+                    LOG.info("   durata: %s sec | %s".formatted(track.getDurationSec(), track.getFile().getCanonicalPath()));
+                } catch (IOException ex) {
+
+                }
 
                 if (announcementEngine != null && speaker != null) {
                     Optional<String> announcement = announcementEngine.maybeGenerate(track);
@@ -277,5 +286,11 @@ public class RadioStationService {
         }
         exec.shutdownNow();
         System.exit(0);
+    }
+
+    public void setLibraryRoot(Path rootPath) throws IOException, SQLException {
+        libraryScanner = new LibraryScanner(rootPath);
+        Library lib = libraryScanner.scan(true); // this will rebuild local library, TODO should be optional
+        playlist = new PlaylistManager(lib.getAllTracks());
     }
 }

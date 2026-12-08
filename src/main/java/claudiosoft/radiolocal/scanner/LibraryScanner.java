@@ -26,8 +26,8 @@ import org.jaudiotagger.tag.FieldKey;
 public class LibraryScanner {
 
     private static final BasicLogger LOG = RadioLocal.logger;
-    private final Path root;               // cartella da scansire
-    private final Path dbFile;             // <root>/library.db
+    private Path root;               // cartella da scansire
+    private Path dbFile;             // <root>/library.db
     private PrintWriter exceptionsWriter;   // file per i brani incompleti
 
     public LibraryScanner(Path root) {
@@ -369,4 +369,5 @@ public class LibraryScanner {
         }
         return val;
     }
+
 }

@@ -3,15 +3,15 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>claudiosoft</groupId>
     <artifactId>RadioLocal</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
     <properties>
         <java.version>21</java.version>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
-
+        <timestamp>${maven.build.timestamp}</timestamp>
+    </properties>    
     <repositories>
         <!-- Maven Central – la maggior parte delle dipendenze è qui -->
         <repository>
@@ -30,8 +30,8 @@
             <url>https://repository.liferay.com/nexus/content/repositories/public/</url>
         </repository>
     </repositories>
-    
-     <dependencies>
+
+    <dependencies>
         <!--  MP3 support via JLayer + MP3SPI (pure Java) -->
         <dependency>
             <groupId>com.googlecode.soundlibs</groupId>
@@ -64,6 +64,12 @@
             <groupId>claudiosoft</groupId>
             <artifactId>CTUtils</artifactId>
             <version>1.0.2</version>
+        </dependency>
+        
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+            <version>0.21.0</version>
         </dependency>
 
         <!--JNativeHook – hot‑key globali--> 
@@ -122,6 +128,12 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
             <!-- Compiler -->
             <plugin>

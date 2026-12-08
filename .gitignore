@@ -29,7 +29,9 @@ nbactions.xml
 nb-configuration.xml
 AnalisiWeb.odt
 jre/
-dist/JNativeHook.x86_64.dll
 downloads/
-resource/ffmpeg/
-resource/yt-dlp.exe
+radiolocal_config.txt
+audioRoot/library.db
+res/yt-dlp.exe
+res/ffmpeg/
+improvements/

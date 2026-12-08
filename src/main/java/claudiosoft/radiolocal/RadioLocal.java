@@ -20,13 +20,23 @@ import claudiosoft.radiolocal.speaker.announcement.ArtistInfoProvider;
 import claudiosoft.radiolocal.speaker.announcement.NewsProvider;
 import claudiosoft.radiolocal.speaker.announcement.WeatherProvider;
 import claudiosoft.radiolocal.tray.TrayIconManager;
-import claudiosoft.radiolocal.ui.RequestDialog;
+import claudiosoft.radiolocal.ui.FolderPopup;
+import claudiosoft.radiolocal.ui.HelpDialog;
+import claudiosoft.radiolocal.ui.LinkInputDialog;
+import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
+import java.awt.Frame;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import marytts.exceptions.MaryConfigurationException;
 
@@ -46,6 +56,9 @@ public class RadioLocal {
     private static SpeakerEngine speaker;
     private static AnnouncementEngine announcementEngine;
     private static RadioStationService service;
+
+    private static boolean dialogOpen = false;
+    private static boolean libraryScanned = false;
 
     public static void main(String[] args) {
         try {
@@ -84,15 +97,51 @@ public class RadioLocal {
      */
     private static void init() throws CTException, IOException, SQLException, MaryConfigurationException {
         // 1. Configurazione e Logger
-        config = new Config(new File("radiolocal.cfg"), false);
-        File logFile = new File(config.get("logger", "file", "radiolocal.log"));
+        File configFile = new File(RadioConst.CONFIG_FILE);
+        if (!configFile.exists()) {
+            writeDefaultConfig();
+        }
+
+        config = new Config(configFile, false);
+
+        new File("./log").mkdirs();
+        File logFile = new File(RadioConst.LOG_FILE);
         LogLevel logLevel = LogLevel.valueOf(config.get("logger", "level", "NORMAL"));
         logger = BasicLogger.get(logLevel, "RadioLocal", logFile);
 
+        logger.info("======================================================");
+        logger.info(String.format("RadioLocal - ver. %s - build %s", Version.getVersion(), Version.getBuild()));
+        logger.info("======================================================");
+
         // 2. Libreria e Playlist
-        Path rootPath = new File(config.get("main", "root")).toPath();
-        LibraryScanner scanner = new LibraryScanner(rootPath);
-        library = scanner.scan();
+        LibraryScanner scanner = null;
+        while (!libraryScanned) {
+            Path rootPath = new File(config.get("main", "root")).toPath();
+            scanner = new LibraryScanner(rootPath);
+            try {
+                library = scanner.scan();
+                libraryScanned = true;
+            } catch (Exception ex) {
+                Object[] buttons = {"OK"};
+                JOptionPane.showOptionDialog(
+                        null,
+                        "Nessun audio è presente nella attuale cartella audio root. Aggiorna la configurazione con il path di un'altra cartella o inserisci nella root i tuoi mp3",
+                        "Avviso",
+                        JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.WARNING_MESSAGE,
+                        null,
+                        buttons,
+                        buttons[0]
+                );
+
+                try {
+                    java.awt.Desktop.getDesktop().edit(new File(RadioConst.CONFIG_FILE));
+                } catch (IOException ex1) {
+
+                }
+                System.exit(0);
+            }
+        }
         playlist = new PlaylistManager(library.getAllTracks());
 
         // 3. UI e Audio
@@ -138,7 +187,7 @@ public class RadioLocal {
         announcementEngine = new AnnouncementEngine(providers, globalMinInterval);
 
         // 6. Servizio Radio (Il coordinatore)
-        service = new RadioStationService(config, playlist, player, speaker, trayManager, library, announcementEngine);
+        service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine);
     }
 
     /**
@@ -216,14 +265,73 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("Richiesta", new java.awt.event.ActionListener() {
+        //TODO maybe restore in future...
+//        trayManager.addMenuItem("Richiesta", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                SwingUtilities.invokeLater(new Runnable() {
+//                    @Override
+//                    public void run() {
+//                        RequestDialog dlg = new RequestDialog(library, service);
+//                        dlg.setVisible(true);
+//                    }
+//                });
+//            }
+//        });
+        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
+
+        File ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
+        File yt = new File("./res/yt-dlp.exe");
+        if ((yt.exists() || ffmpeg.exists()) && !dialogOpen) {
+        trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
-                        RequestDialog dlg = new RequestDialog(library, service);
-                        dlg.setVisible(true);
+                        try {
+                            dialogOpen = true;
+
+                            LinkInputDialog inputDlg = new LinkInputDialog();
+                            String link = inputDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
+                            if (link.isEmpty()) {
+                                return;
+                            }
+                            new File("downloads").mkdir();
+                            logger.info("starting download " + link);
+                            YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of("downloads"));
+                            downloader.downloadMp3(link);
+                            logger.info("donwload finished");
+                            JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
+                        } catch (IOException | InterruptedException ex) {
+                            logger.error(ex.getMessage(), ex);
+                        } finally {
+                            dialogOpen = false;
+                        }
+                    }
+                });
+            }
+            });
+        }
+
+        trayManager.addMenuItem("Seleziona cartella", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Optional<Path> path = FolderPopup.showDialog(null, Path.of(config.get("main", "root")));
+                            if (path.isPresent() && !path.isEmpty()) {
+                                service.setLibraryRoot(path.get());
+                            }
+                        } catch (CTException | IOException | SQLException ex) {
+                            logger.error(ex.getMessage(), ex);
+                        }
                     }
                 });
             }
@@ -235,32 +343,75 @@ public class RadioLocal {
             }
         });
 
-        // Annunci Forzati
-        trayManager.addMenuItem("Forza Meteo", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                service.forceWeather();
-            }
-        });
-
-        trayManager.addMenuItem("Forza Info Artista", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                service.forceArtistInfo();
-            }
-        });
-
-        trayManager.addMenuItem("Forza News", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                service.forceNews();
-            }
-        });
-
-        trayManager.addMenuItem("Informazioni", new java.awt.event.ActionListener() {
+//        // Annunci Forzati
+//        trayManager.addMenuItem("Forza Meteo", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.forceWeather();
+//            }
+//        });
+//
+//        trayManager.addMenuItem("Forza Info Artista", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.forceArtistInfo();
+//            }
+//        });
+//
+//        trayManager.addMenuItem("Forza News", new java.awt.event.ActionListener() {
+//            @Override
+//            public void actionPerformed(java.awt.event.ActionEvent e) {
+//                service.forceNews();
+//            }
+//        });
+        trayManager.addMenuItem("Informazioni sul brano", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 service.info();
+            }
+        });
+
+        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
+
+        trayManager.addMenuItem("Configurazione", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                try {
+                    java.awt.Desktop.getDesktop().edit(new File(RadioConst.CONFIG_FILE));
+                } catch (IOException ex) {
+                    logger.error("unable to open configuration file");
+                }
+            }
+        });
+
+        trayManager.addMenuItem("Help", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                logger.info("Visualizza l'help");
+                SwingUtilities.invokeLater(() -> {
+                    // Frame invisibile necessario per il dialogo modale
+                    Frame frame = new Frame();
+                    frame.setVisible(false);
+
+                    // Simulazione del click nel menu della TrayIcon
+                    File helpFile = new File("./res/help.md");
+                    if (!helpFile.exists()) {
+                        logger.error("no help file");
+                        return;
+                    }
+                    String helpContent;
+                    try {
+                        helpContent = Files.readString(helpFile.toPath());
+                        HelpDialog help = new HelpDialog(frame, helpContent);
+                        help.setVisible(true);
+                    } catch (IOException ex) {
+                        logger.error(ex.getMessage(), ex);
+                    }
+                });
             }
         });
 
@@ -278,5 +429,96 @@ public class RadioLocal {
                 System.exit(0);
             }
         });
+    }
+
+    /**
+     * write the basic config file
+     */
+    private static void writeDefaultConfig() throws FileNotFoundException {
+        String basicConf = """
+                        ##### File di configurazione di RadioLocal - 1.1.0
+
+                        # -------------------------------------------------
+                        #  Main
+                        # -------------------------------------------------
+                        [main]
+                        root = ./audioRoot
+                        startVolume = 10
+                        volumeStep = 5
+                        enableSpeaker = false
+                        speakerType = marytts
+                        enableHotKeys = true
+                        showBalloon = true
+
+                        # -------------------------------------------------
+                        #  Logger
+                        # -------------------------------------------------
+                        [logger]
+                        level = NORMAL
+
+                        # -------------------------------------------------
+                        #  TTS –  eSpeak
+                        # -------------------------------------------------
+                        [espeak]
+                        # Percorso assoluto o relativo dell’eseguibile espeak (se non è nel PATH)
+                        path = "C:/Program Files/eSpeak NG/espeak-ng.exe"
+
+                        # Voce da usare (it, en-us, …). Il formato è quello di eSpeak:
+                        #   <lang>+<variant>   (es. it+f2 = voce femminile italiana)
+                        voice = it+f2
+
+                        # Velocità parole (default 130; valori 80-450)
+                        speed = 130
+
+                        # -------------------------------------------------
+                        #  TTS –  MaryTTS
+                        # -------------------------------------------------
+                        [marytts]
+                        # URL del server MaryTTS (di default è il server che parte con “java -jar marytts-5.2.jar”)
+                        url = http://localhost:59125/process
+
+                        # Voce da usare (es. it_IT+marc oppure en_US+alan)
+                        voice = istc-lucia-hsmm
+
+                        # Tipo di output (WAVE_FILE è quello più semplice da riprodurre)
+                        output = audio/WAVE_FILE
+
+                        # -----------------------------------------------------------------
+                        #  Jingle
+                        # -----------------------------------------------------------------
+                        [jingle]
+                        enabled = true
+                        folder = ./jingle
+                        interval =
+
+                        # -----------------------------------------------------------------
+                        #  Global announcements
+                        # -----------------------------------------------------------------
+                        global_min_interval = 600
+
+                        # -----------------------------------------------------------------
+                        #  Meteo (OpenWeatherMap)
+                        # -----------------------------------------------------------------
+                        [weather]
+                        enabled = false
+                        location = Arezzo,IT
+                        apiKey = 
+                        interval = 1
+
+                        # -----------------------------------------------------------------
+                        #  Artist info
+                        # -----------------------------------------------------------------
+                        [artist]
+                        enabled = false
+
+                        # -----------------------------------------------------------------
+                        #  News
+                        # -----------------------------------------------------------------
+                        [news]
+                        enabled = false
+                        """;
+        try (PrintWriter out = new PrintWriter(RadioConst.CONFIG_FILE)) {
+            out.println(basicConf);
+        }
     }
 }
