@@ -10,8 +10,8 @@
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
-
+        <timestamp>${maven.build.timestamp}</timestamp>
+    </properties>    
     <repositories>
         <!-- Maven Central – la maggior parte delle dipendenze è qui -->
         <repository>
@@ -30,8 +30,8 @@
             <url>https://repository.liferay.com/nexus/content/repositories/public/</url>
         </repository>
     </repositories>
-    
-     <dependencies>
+
+    <dependencies>
         <!--  MP3 support via JLayer + MP3SPI (pure Java) -->
         <dependency>
             <groupId>com.googlecode.soundlibs</groupId>
@@ -128,6 +128,12 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
         <plugins>
             <!-- Compiler -->
             <plugin>

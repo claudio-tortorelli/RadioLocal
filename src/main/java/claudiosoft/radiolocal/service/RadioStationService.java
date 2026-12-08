@@ -130,6 +130,11 @@ public class RadioStationService {
                 }
 
                 LOG.info("-- RIPRODOTTO: %s | %s (%s)".formatted(track.getArtist(), track.getTitle(), track.getAlbum()));
+                try {
+                    LOG.info("   durata: %s sec | %s".formatted(track.getDurationSec(), track.getFile().getCanonicalPath()));
+                } catch (IOException ex) {
+
+                }
 
                 if (announcementEngine != null && speaker != null) {
                     Optional<String> announcement = announcementEngine.maybeGenerate(track);

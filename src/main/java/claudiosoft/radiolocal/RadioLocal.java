@@ -109,6 +109,10 @@ public class RadioLocal {
         LogLevel logLevel = LogLevel.valueOf(config.get("logger", "level", "NORMAL"));
         logger = BasicLogger.get(logLevel, "RadioLocal", logFile);
 
+        logger.info("======================================================");
+        logger.info(String.format("RadioLocal - ver. %s - build %s", Version.getVersion(), Version.getBuild()));
+        logger.info("======================================================");
+
         // 2. Libreria e Playlist
         LibraryScanner scanner = null;
         while (!libraryScanned) {
@@ -274,6 +278,11 @@ public class RadioLocal {
 //                });
 //            }
 //        });
+        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
 
         File ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
         File yt = new File("./res/yt-dlp.exe");
@@ -288,7 +297,7 @@ public class RadioLocal {
                             dialogOpen = true;
 
                             LinkInputDialog inputDlg = new LinkInputDialog();
-                            String link = inputDlg.show(null, "Inserisci link", "Link o testo:");
+                            String link = inputDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
                             if (link.isEmpty()) {
                                 return;
                             }
@@ -362,13 +371,6 @@ public class RadioLocal {
             }
         });
 
-//        trayManager.addMenuItem("Scarica un brano", new java.awt.event.ActionListener() {
-//            @Override
-//            public void actionPerformed(java.awt.event.ActionEvent e) {
-//                service.info();
-//            }
-//        });
-
         trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -386,11 +388,6 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-            }
-        });
         trayManager.addMenuItem("Help", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -401,7 +398,7 @@ public class RadioLocal {
                     frame.setVisible(false);
 
                     // Simulazione del click nel menu della TrayIcon
-                    File helpFile = new File("./resources/help.md");
+                    File helpFile = new File("./res/help.md");
                     if (!helpFile.exists()) {
                         logger.error("no help file");
                         return;
@@ -417,6 +414,13 @@ public class RadioLocal {
                 });
             }
         });
+
+        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
+
         // Esci
         trayManager.addMenuItem("Esci", new java.awt.event.ActionListener() {
             @Override
