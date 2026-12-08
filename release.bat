@@ -31,11 +31,6 @@ mkdir "%TARGET%/jre"
 rem Copia i file locali in dist.
 copy /y "start.bat" "%TARGET%"
 if errorlevel 1 goto :copy_error
-copy /y "startLinux.sh" "%TARGET%"
-if errorlevel 1 goto :copy_error
-
-copy /y "radio.ico" "%TARGET%"
-if errorlevel 1 goto :copy_error
 
 cd target
 copy /y "RadioLocal-%VERSION%.jar" "../%TARGET%/dist/RadioLocal.jar"

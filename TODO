@@ -67,3 +67,5 @@ todo
 *Nome personalizzato alla radio
 
 *Dialogo che mostra la playlist corrente con i brani passati e futuri in programmazione e accanto durate quando sono programmate
+
+***Verifica eccezioni con audioRoot vuota, appena scompattato
