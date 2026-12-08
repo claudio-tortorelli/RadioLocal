@@ -3,7 +3,7 @@ echo off
 cls
 
 rem ############################### CUSTOM JAR
-set jarName=RadioLocal-1.0.0.jar
+set jarName=RadioLocal.jar
 set depsZipName=lib.zip
 set depsFolderName=lib
 set jreRepo=https://cdn.azul.com/zulu/bin/

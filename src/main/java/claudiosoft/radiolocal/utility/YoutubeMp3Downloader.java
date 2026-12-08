@@ -9,17 +9,10 @@ package claudiosoft.radiolocal.utility;
  */
 import java.io.File;
 import java.io.IOException;
-import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 
 public final class YoutubeMp3Downloader {
-
-    private final HttpClient http = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(15))
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .build();
 
     private final Path outDir;
     private final File ffmpeg;
@@ -27,8 +20,8 @@ public final class YoutubeMp3Downloader {
 
     public YoutubeMp3Downloader(Path outDir) throws IOException {
         this.outDir = Files.createDirectories(outDir);
-        this.ffmpeg = new File("./resource/ffmpeg/bin/ffmpeg.exe");
-        this.yt = new File("./resource/yt-dlp.exe");
+        this.ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
+        this.yt = new File("./res/yt-dlp.exe");
         if (!this.yt.exists() || !this.ffmpeg.exists()) {
             throw new IOException("missing required dependencies!");
         }

@@ -56,8 +56,6 @@ todo
 
 **Definizione del pattern delle cartelle custom da conf e non solo fisso - possibilità di definire un override sul path template con un file apposito e sintassi, dentro la cartella root
 
-**Jingle e rradiolocal su suno o simile
-
 ***includere funzione di download da url youtube e salvataggio nella cartella che viene selezionata col solito dialogo
 
 ***Aggiungere version 
@@ -67,6 +65,10 @@ todo
 **Aggiungere About con link a versioni pubblicate su repo github
 
 **Trovare il modo di rendere autoconsistente assistente vocale se su chiavetta 
+
+**startup da linux
+
+**Config in CTUtils deve consentire anche il set dei valori
 
 improvements db
 - i brani possono appartenere opzionalmente ad un album (relazione 0:n), può avere uno o più artisti (relazione 0:n) e sicuramente un titolo (relazione 1:1) che deve essere determinato nel caso peggiore dal titolo del file. Tuttavia se il titolo del brano è il nome del file e album e artista sono mancanti, il record deve essere marcato come ignoto.

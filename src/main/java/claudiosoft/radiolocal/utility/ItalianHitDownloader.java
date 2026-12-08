@@ -53,8 +53,8 @@ public final class ItalianHitDownloader {
 
     public ItalianHitDownloader(Path outDir) throws IOException {
         this.outDir = Files.createDirectories(outDir);
-        this.ffmpeg = new File("./resource/ffmpeg/bin/ffmpeg.exe");
-        this.yt = new File("./resource/yt-dlp.exe");
+        this.ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
+        this.yt = new File("./res/yt-dlp.exe");
         if (!this.yt.exists()) {
             return;
         }

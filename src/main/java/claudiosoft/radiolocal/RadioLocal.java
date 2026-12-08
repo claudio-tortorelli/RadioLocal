@@ -30,6 +30,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -57,6 +58,7 @@ public class RadioLocal {
     private static RadioStationService service;
 
     private static boolean dialogOpen = false;
+    private static boolean libraryScanned = false;
 
     public static void main(String[] args) {
         try {
@@ -108,9 +110,34 @@ public class RadioLocal {
         logger = BasicLogger.get(logLevel, "RadioLocal", logFile);
 
         // 2. Libreria e Playlist
-        Path rootPath = new File(config.get("main", "root")).toPath();
-        LibraryScanner scanner = new LibraryScanner(rootPath);
-        library = scanner.scan();
+        LibraryScanner scanner = null;
+        while (!libraryScanned) {
+            Path rootPath = new File(config.get("main", "root")).toPath();
+            scanner = new LibraryScanner(rootPath);
+            try {
+                library = scanner.scan();
+                libraryScanned = true;
+            } catch (Exception ex) {
+                Object[] buttons = {"OK"};
+                JOptionPane.showOptionDialog(
+                        null,
+                        "Nessun audio è presente nella attuale cartella audio root. Aggiorna la configurazione con il path di un'altra cartella o inserisci nella root i tuoi mp3",
+                        "Avviso",
+                        JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.WARNING_MESSAGE,
+                        null,
+                        buttons,
+                        buttons[0]
+                );
+
+                try {
+                    java.awt.Desktop.getDesktop().edit(new File(RadioConst.CONFIG_FILE));
+                } catch (IOException ex1) {
+
+                }
+                System.exit(0);
+            }
+        }
         playlist = new PlaylistManager(library.getAllTracks());
 
         // 3. UI e Audio
@@ -248,8 +275,8 @@ public class RadioLocal {
 //            }
 //        });
 
-        File ffmpeg = new File("./resource/ffmpeg/bin/ffmpeg.exe");
-        File yt = new File("./resource/yt-dlp.exe");
+        File ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
+        File yt = new File("./res/yt-dlp.exe");
         if ((yt.exists() || ffmpeg.exists()) && !dialogOpen) {
         trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
             @Override
@@ -374,7 +401,7 @@ public class RadioLocal {
                     frame.setVisible(false);
 
                     // Simulazione del click nel menu della TrayIcon
-                    File helpFile = new File("help.md");
+                    File helpFile = new File("./resources/help.md");
                     if (!helpFile.exists()) {
                         logger.error("no help file");
                         return;

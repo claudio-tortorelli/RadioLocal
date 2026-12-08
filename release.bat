@@ -25,27 +25,52 @@ mkdir "%TARGET%/audioRoot"
 mkdir "%TARGET%/dist"
 mkdir "%TARGET%/audioRoot/downloads"
 mkdir "%TARGET%/audioRoot/sample"
-mkdir "%TARGET%/resource"
+mkdir "%TARGET%/res"
+mkdir "%TARGET%/jre"
 
 rem Copia i file locali in dist.
 copy /y "start.bat" "%TARGET%"
+if errorlevel 1 goto :copy_error
+copy /y "startLinux.sh" "%TARGET%"
 if errorlevel 1 goto :copy_error
 
 copy /y "radio.ico" "%TARGET%"
 if errorlevel 1 goto :copy_error
 
 cd target
-copy /y "RadioLocal-%VERSION%.jar" "../%TARGET%/dist/"
+copy /y "RadioLocal-%VERSION%.jar" "../%TARGET%/dist/RadioLocal.jar"
 if errorlevel 1 goto :copy_error
 cd /d "%~dp0"
 
+rem Copia solo i file .url da resource, incluse le sottocartelle.
+if exist "res\" (
+    robocopy "res" "%TARGET%\res" "*.url" /S
+    if errorlevel 8 goto :copy_error
+
+    robocopy "res" "%TARGET%\res" "help.md" /S
+    if errorlevel 8 goto :copy_error
+
+    robocopy "res" "%TARGET%\res" "radio.ico" /S
+    if errorlevel 8 goto :copy_error
+)
+
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "Compress-Archive -Path '%TARGET%' -DestinationPath 'release\RadioLocal-%VERSION%.zip' -Force"
+  "$src = (Resolve-Path '%TARGET%').Path; $zip = (Join-Path (Resolve-Path 'release').Path 'RadioLocal-%VERSION%.zip'); Push-Location $src; try { Compress-Archive -Path '.\*' -DestinationPath $zip -Force } finally { Pop-Location }"
+if errorlevel 1 (
+    echo Errore durante la creazione del file ZIP.
+    exit /b 1
+)
+
+tar -czf "release\RadioLocal-%VERSION%.tar.gz" -C "%TARGET%" .
+if errorlevel 1 (
+    echo Errore durante la creazione del file TAR.GZ.
+    exit /b 1
+)
 
 rmdir /s /q "%TARGET%"
 
 if errorlevel 1 (
-    echo Errore durante la creazione di dist\target.zip.
+    echo Errore durante la creazione di dist\RadioLocal zip.
     exit /b 1
 )
 
