@@ -206,7 +206,9 @@ public class RadioLocal {
     }
 
     private static void diskPing() {
-        logger.info(".");
+        if (player.isPlaying()) {
+            logger.info(".");
+        }
     }
 
     /**
