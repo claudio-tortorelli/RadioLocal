@@ -30,12 +30,14 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import marytts.exceptions.MaryConfigurationException;
@@ -59,6 +61,8 @@ public class RadioLocal {
 
     private static boolean dialogOpen = false;
     private static boolean libraryScanned = false;
+
+    private static final ScheduledExecutorService logScheduler = Executors.newSingleThreadScheduledExecutor();
 
     public static void main(String[] args) {
         try {
@@ -188,6 +192,21 @@ public class RadioLocal {
 
         // 6. Servizio Radio (Il coordinatore)
         service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine);
+
+        boolean enableDiskPing = config.get("logger", "enableDiskPing", "false").equalsIgnoreCase("true");
+        if (enableDiskPing) {
+
+            int sec = config.getInt("logger", "diskPingSeconds", "60");
+            logScheduler.scheduleAtFixedRate(RadioLocal::diskPing, 10, sec, TimeUnit.SECONDS);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                logger.info("Arresto dello scheduler per il disk ping");
+                logScheduler.shutdownNow();
+            }));
+        }
+    }
+
+    private static void diskPing() {
+        logger.info(".");
     }
 
     /**
@@ -436,25 +455,27 @@ public class RadioLocal {
      */
     private static void writeDefaultConfig() throws FileNotFoundException {
         String basicConf = """
-                        ##### File di configurazione di RadioLocal - 1.1.0
+                        ##### File di configurazione di RadioLocal - 1.1.1
 
                         # -------------------------------------------------
                         #  Main
                         # -------------------------------------------------
                         [main]
                         root = ./audioRoot
-                        startVolume = 10
+                        startVolume = 50
                         volumeStep = 5
                         enableSpeaker = false
                         speakerType = marytts
                         enableHotKeys = true
                         showBalloon = true
-
+ 
                         # -------------------------------------------------
                         #  Logger
                         # -------------------------------------------------
                         [logger]
                         level = NORMAL
+                        enableDiskPing = false
+                        diskPingSeconds = 60
 
                         # -------------------------------------------------
                         #  TTS –  eSpeak
