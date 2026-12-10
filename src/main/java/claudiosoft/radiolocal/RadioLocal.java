@@ -4,6 +4,7 @@ import claudiosoft.commons.BasicLogger;
 import claudiosoft.commons.BasicLogger.LogLevel;
 import claudiosoft.commons.CTException;
 import claudiosoft.commons.Config;
+import static claudiosoft.radiolocal.RadioConst.SPLASH_FOLDER;
 import claudiosoft.radiolocal.hotkey.GlobalHotkeyManager;
 import claudiosoft.radiolocal.model.Library;
 import claudiosoft.radiolocal.player.AudioPlayer;
@@ -23,6 +24,7 @@ import claudiosoft.radiolocal.tray.TrayIconManager;
 import claudiosoft.radiolocal.ui.FolderPopup;
 import claudiosoft.radiolocal.ui.HelpDialog;
 import claudiosoft.radiolocal.ui.LinkInputDialog;
+import claudiosoft.radiolocal.ui.SplashScreen;
 import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
 import java.awt.Frame;
 import java.io.File;
@@ -30,12 +32,15 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import marytts.exceptions.MaryConfigurationException;
@@ -59,6 +64,8 @@ public class RadioLocal {
 
     private static boolean dialogOpen = false;
     private static boolean libraryScanned = false;
+
+    private static final ScheduledExecutorService logScheduler = Executors.newSingleThreadScheduledExecutor();
 
     public static void main(String[] args) {
         try {
@@ -89,6 +96,8 @@ public class RadioLocal {
             System.exit(1);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } finally {
+            Platform.exit();
         }
     }
 
@@ -112,6 +121,31 @@ public class RadioLocal {
         logger.info("======================================================");
         logger.info(String.format("RadioLocal - ver. %s - build %s", Version.getVersion(), Version.getBuild()));
         logger.info("======================================================");
+
+        // splash screen
+        String splashName = config.get("main", "splash", "all");
+        if (!splashName.equalsIgnoreCase("none")) {
+            try {
+                Platform.startup(() -> {
+                    Platform.setImplicitExit(false);
+
+                    try {
+                        SplashScreen.show(
+                                Path.of(SPLASH_FOLDER),
+                                "ClaudioSoft",
+                                "RadioLocal",
+                                Version.getVersion(),
+                                4.0,
+                                splashName
+                        );
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                });
+            } catch (Exception ex) {
+                logger.error(ex.getMessage(), ex);
+            }
+        }
 
         // 2. Libreria e Playlist
         LibraryScanner scanner = null;
@@ -188,6 +222,23 @@ public class RadioLocal {
 
         // 6. Servizio Radio (Il coordinatore)
         service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine);
+
+        boolean enableDiskPing = config.get("logger", "enableDiskPing", "false").equalsIgnoreCase("true");
+        if (enableDiskPing) {
+
+            int sec = config.getInt("logger", "diskPingSeconds", "60");
+            logScheduler.scheduleAtFixedRate(RadioLocal::diskPing, 10, sec, TimeUnit.SECONDS);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                logger.info("Arresto dello scheduler per il disk ping");
+                logScheduler.shutdownNow();
+            }));
+        }
+    }
+
+    private static void diskPing() {
+        if (player.isPlaying()) {
+            logger.info(".");
+        }
     }
 
     /**
@@ -436,25 +487,28 @@ public class RadioLocal {
      */
     private static void writeDefaultConfig() throws FileNotFoundException {
         String basicConf = """
-                        ##### File di configurazione di RadioLocal - 1.1.0
+                        ##### File di configurazione di RadioLocal - 1.1.1
 
                         # -------------------------------------------------
                         #  Main
                         # -------------------------------------------------
                         [main]
                         root = ./audioRoot
-                        startVolume = 10
+                        startVolume = 50
                         volumeStep = 5
                         enableSpeaker = false
                         speakerType = marytts
                         enableHotKeys = true
                         showBalloon = true
-
+                        splash = all
+ 
                         # -------------------------------------------------
                         #  Logger
                         # -------------------------------------------------
                         [logger]
                         level = NORMAL
+                        enableDiskPing = false
+                        diskPingSeconds = 60
 
                         # -------------------------------------------------
                         #  TTS –  eSpeak
