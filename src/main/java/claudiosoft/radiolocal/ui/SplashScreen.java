@@ -4,6 +4,7 @@ package claudiosoft.radiolocal.ui;
  *
  * @author claudio.tortorelli
  */
+import java.io.File;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Pos;
@@ -37,13 +38,15 @@ public final class SplashScreen {
      * @param title titolo del software
      * @param version versione del software
      * @param duration durata totale dello splash in secondi (>= 1)
+     * @param splashName
      */
     public static Stage show(
             Path imageFolder,
             String producer,
             String title,
             String version,
-            double duration
+            double duration,
+            String splashName
     ) throws IOException {
         if (duration < 1) {
             throw new IllegalArgumentException("La durata deve essere almeno 1 secondo.");
@@ -64,6 +67,12 @@ public final class SplashScreen {
         }
 
         Path selected = images.get(ThreadLocalRandom.current().nextInt(images.size()));
+        if (!splashName.equalsIgnoreCase("all")) {
+            File splashFile = new File(imageFolder.toAbsolutePath().toString() + "/" + splashName);
+            if (splashFile.exists()) {
+                selected = splashFile.toPath();
+            }
+        }
 
         Image image = new Image(selected.toUri().toString());
         ImageView imageView = new ImageView(image);

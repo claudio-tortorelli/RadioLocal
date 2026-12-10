@@ -71,22 +71,6 @@ public class RadioLocal {
         try {
             System.setProperty("java.awt.headless", "false");
 
-            Platform.startup(() -> {
-                Platform.setImplicitExit(false);
-
-                try {
-                    SplashScreen.show(
-                            Path.of(SPLASH_FOLDER),
-                            "ClaudioSoft",
-                            "RadioLocal",
-                            Version.getVersion(),
-                            4.0
-                    );
-                } catch (Exception e) {
-                    e.printStackTrace();
-                }
-            });
-
             // Inizializzazione di tutti i componenti
             init();
 
@@ -137,6 +121,31 @@ public class RadioLocal {
         logger.info("======================================================");
         logger.info(String.format("RadioLocal - ver. %s - build %s", Version.getVersion(), Version.getBuild()));
         logger.info("======================================================");
+
+        // splash screen
+        String splashName = config.get("main", "splash", "all");
+        if (!splashName.equalsIgnoreCase("none")) {
+            try {
+                Platform.startup(() -> {
+                    Platform.setImplicitExit(false);
+
+                    try {
+                        SplashScreen.show(
+                                Path.of(SPLASH_FOLDER),
+                                "ClaudioSoft",
+                                "RadioLocal",
+                                Version.getVersion(),
+                                4.0,
+                                splashName
+                        );
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
+                });
+            } catch (Exception ex) {
+                logger.error(ex.getMessage(), ex);
+            }
+        }
 
         // 2. Libreria e Playlist
         LibraryScanner scanner = null;
@@ -491,6 +500,7 @@ public class RadioLocal {
                         speakerType = marytts
                         enableHotKeys = true
                         showBalloon = true
+                        splash = all
  
                         # -------------------------------------------------
                         #  Logger
