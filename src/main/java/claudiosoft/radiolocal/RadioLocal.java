@@ -4,6 +4,7 @@ import claudiosoft.commons.BasicLogger;
 import claudiosoft.commons.BasicLogger.LogLevel;
 import claudiosoft.commons.CTException;
 import claudiosoft.commons.Config;
+import static claudiosoft.radiolocal.RadioConst.SPLASH_FOLDER;
 import claudiosoft.radiolocal.hotkey.GlobalHotkeyManager;
 import claudiosoft.radiolocal.model.Library;
 import claudiosoft.radiolocal.player.AudioPlayer;
@@ -23,6 +24,7 @@ import claudiosoft.radiolocal.tray.TrayIconManager;
 import claudiosoft.radiolocal.ui.FolderPopup;
 import claudiosoft.radiolocal.ui.HelpDialog;
 import claudiosoft.radiolocal.ui.LinkInputDialog;
+import claudiosoft.radiolocal.ui.SplashScreen;
 import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
 import java.awt.Frame;
 import java.io.File;
@@ -38,6 +40,7 @@ import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import marytts.exceptions.MaryConfigurationException;
@@ -68,6 +71,22 @@ public class RadioLocal {
         try {
             System.setProperty("java.awt.headless", "false");
 
+            Platform.startup(() -> {
+                Platform.setImplicitExit(false);
+
+                try {
+                    SplashScreen.show(
+                            Path.of(SPLASH_FOLDER),
+                            "ClaudioSoft",
+                            "RadioLocal",
+                            Version.getVersion() + Version.getBuild(),
+                            4.0
+                    );
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            });
+
             // Inizializzazione di tutti i componenti
             init();
 
@@ -93,6 +112,8 @@ public class RadioLocal {
             System.exit(1);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+        } finally {
+            Platform.exit();
         }
     }
 
