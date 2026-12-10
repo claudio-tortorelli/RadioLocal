@@ -27,6 +27,7 @@ mkdir "%TARGET%/audioRoot/downloads"
 mkdir "%TARGET%/audioRoot/sample"
 mkdir "%TARGET%/res"
 mkdir "%TARGET%/jre"
+mkdir "%TARGET%/splash"
 
 rem Copia i file locali in dist.
 copy /y "start.bat" "%TARGET%"
@@ -46,6 +47,14 @@ if exist "res\" (
     if errorlevel 8 goto :copy_error
 
     robocopy "res" "%TARGET%\res" "radio.ico" /S
+    if errorlevel 8 goto :copy_error
+)
+
+if exist "splash\" (
+    robocopy "splash" "%TARGET%\splash" "*.jpg" /S
+    if errorlevel 8 goto :copy_error
+
+    robocopy "splash" "%TARGET%\splash" "*.jpeg" /S
     if errorlevel 8 goto :copy_error
 )
 

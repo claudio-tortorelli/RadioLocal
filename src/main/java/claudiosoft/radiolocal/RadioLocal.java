@@ -79,7 +79,7 @@ public class RadioLocal {
                             Path.of(SPLASH_FOLDER),
                             "ClaudioSoft",
                             "RadioLocal",
-                            Version.getVersion() + Version.getBuild(),
+                            Version.getVersion(),
                             4.0
                     );
                 } catch (Exception e) {
