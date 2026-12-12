@@ -4,16 +4,19 @@ import claudiosoft.commons.BasicLogger;
 import claudiosoft.commons.CTException;
 import claudiosoft.commons.Config;
 import claudiosoft.radiolocal.RadioLocal;
+import claudiosoft.radiolocal.jingle.JingleEngine;
 import claudiosoft.radiolocal.model.Library;
 import claudiosoft.radiolocal.model.Track;
 import claudiosoft.radiolocal.player.AudioPlayer;
 import claudiosoft.radiolocal.player.PlaylistManager;
 import claudiosoft.radiolocal.scanner.LibraryScanner;
 import claudiosoft.radiolocal.speaker.SpeakerEngine;
+import claudiosoft.radiolocal.speaker.SpeechBuilder;
 import claudiosoft.radiolocal.speaker.announcement.*;
 import claudiosoft.radiolocal.tray.TrayIconManager;
 import java.awt.EventQueue;
 import java.awt.TrayIcon;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -38,6 +41,8 @@ public class RadioStationService {
     private LibraryScanner libraryScanner;
     private final BlockingQueue<Track> requestQueue = new LinkedBlockingQueue<>();
     private final AnnouncementEngine announcementEngine;
+    private final JingleEngine jingleEngine;
+
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
 
     /* -------------------------------------------------------------
@@ -46,24 +51,7 @@ public class RadioStationService {
     private final AtomicBoolean paused = new AtomicBoolean(false);
     private final AtomicReference<Track> forcedTrack = new AtomicReference<>(null);
 
-    /* ------------------- Costruttori ------------------- */
-    // 1) costruttore legacy (senza tray e senza library)
-    public RadioStationService(Config config, PlaylistManager pl,
-            AudioPlayer plr, SpeakerEngine speaker) throws CTException {
-        this(config, pl, plr, speaker, null, null, null);
-    }
-
-    // 2) costruttore con tray ma senza library
-    public RadioStationService(Config config, PlaylistManager pl,
-            AudioPlayer plr, SpeakerEngine speaker,
-            TrayIconManager tr) throws CTException {
-        this(config, pl, plr, speaker, tr, null, null);
-    }
-
-    // 3) costruttore completo (inclusa la Library)
-    public RadioStationService(Config config, PlaylistManager pl,
-            AudioPlayer plr, SpeakerEngine speaker,
-            TrayIconManager tr, LibraryScanner libScanner, AnnouncementEngine engine) throws CTException {
+    public RadioStationService(Config config, PlaylistManager pl, AudioPlayer plr, SpeakerEngine speaker, TrayIconManager tr, LibraryScanner libScanner, AnnouncementEngine engine, JingleEngine jingleEngine) throws CTException {
         this.config = config;
         this.playlist = pl;
         this.player = plr;
@@ -72,6 +60,7 @@ public class RadioStationService {
         this.libraryScanner = libScanner;
         this.announcementEngine = engine; // può essere null (senza funzionalità richiesta)
         this.player.setVolume(config.getInt("main", "startVolume", "50"));
+        this.jingleEngine = jingleEngine;
     }
 
     /* ------------------- Interfaccia per le richieste ------------------- */
@@ -149,7 +138,8 @@ public class RadioStationService {
                 }
 
                 if (speaker != null) {
-                    speaker.speak("%s in %s".formatted(track.getArtist(), track.getTitle()));
+                    speaker.speak(SpeechBuilder.fromTrack(track));
+                    Thread.sleep(200);
                 }
 
                 player.play(track);
@@ -159,6 +149,18 @@ public class RadioStationService {
                  * ------------------------------------------------- */
                 while (player.isPlaying() || paused.get()) {
                     Thread.sleep(200);
+                }
+                try {
+                    String jingleTrack = jingleEngine.getJingle();
+                    if (!jingleTrack.isEmpty()) {
+                        player.play(new File(jingleTrack));
+                        while (player.isPlaying() || paused.get()) {
+                            Thread.sleep(200);
+                        }
+                        Thread.sleep(200);
+                    }
+                } catch (IOException ex) {
+                    LOG.error(ex.getMessage(), ex);
                 }
             }
         } catch (InterruptedException e) {

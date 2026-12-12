@@ -33,7 +33,6 @@ public class JavaSoundAudioPlayer implements AudioPlayer {
             LOG.warn("Richiesta di play con Track NULL – ignorata");
             return;
         }
-
         File file = track.getFile();
         if (!file.exists()) {
             LOG.error("File audio non trovato: %s".formatted(file.getAbsolutePath()));
@@ -41,7 +40,16 @@ public class JavaSoundAudioPlayer implements AudioPlayer {
         }
 
         currentTrack = track;
+        play(file);
+    }
 
+    @Override
+    public void play(File file) {
+
+        if (!file.exists()) {
+            LOG.error("File audio non trovato: %s".formatted(file.getAbsolutePath()));
+            return;
+        }
         // Ferma eventuale riproduzione in corso
         stop();
 
@@ -123,7 +131,7 @@ public class JavaSoundAudioPlayer implements AudioPlayer {
      * Aggiorna il volume sul mixer (se disponibile). Il metodo è chiamato sia
      * all’avvio della traccia sia da {@link #setVolume(int)}.
      */
-    private void applyVolume(SourceDataLine line) {   // <<< MOD – rimane identico, ma è ora invocabile da più punti
+    private void applyVolume(SourceDataLine line) {
         if (line.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
             FloatControl gain = (FloatControl) line.getControl(FloatControl.Type.MASTER_GAIN);
 
@@ -131,7 +139,7 @@ public class JavaSoundAudioPlayer implements AudioPlayer {
             float linear = volume / 100.0f;
             float dB;
             if (linear <= 0.0f) {
-                dB = gain.getMinimum();                     // gestione volume zero
+                dB = gain.getMinimum(); // gestione volume zero
             } else {
                 dB = (float) (20.0 * Math.log10(linear));
                 if (dB < gain.getMinimum()) {

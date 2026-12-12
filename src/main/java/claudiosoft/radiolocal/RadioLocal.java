@@ -6,7 +6,9 @@ import claudiosoft.commons.CTException;
 import claudiosoft.commons.Config;
 import static claudiosoft.radiolocal.RadioConst.SPLASH_FOLDER;
 import claudiosoft.radiolocal.hotkey.GlobalHotkeyManager;
+import claudiosoft.radiolocal.jingle.JingleEngine;
 import claudiosoft.radiolocal.model.Library;
+import claudiosoft.radiolocal.model.Track;
 import claudiosoft.radiolocal.player.AudioPlayer;
 import claudiosoft.radiolocal.player.JavaSoundAudioPlayer;
 import claudiosoft.radiolocal.player.PlaylistManager;
@@ -25,6 +27,7 @@ import claudiosoft.radiolocal.ui.FolderPopup;
 import claudiosoft.radiolocal.ui.HelpDialog;
 import claudiosoft.radiolocal.ui.LinkInputDialog;
 import claudiosoft.radiolocal.ui.SplashScreen;
+import claudiosoft.radiolocal.ui.TrackSearchDialog;
 import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
 import java.awt.Frame;
 import java.io.File;
@@ -62,8 +65,9 @@ public class RadioLocal {
     private static AnnouncementEngine announcementEngine;
     private static RadioStationService service;
 
-    private static boolean dialogOpen = false;
+    private static TrackSearchDialog trackSearchDlg;
     private static boolean libraryScanned = false;
+    private static LinkInputDialog ytDownloadDlg;
 
     private static final ScheduledExecutorService logScheduler = Executors.newSingleThreadScheduledExecutor();
 
@@ -103,6 +107,9 @@ public class RadioLocal {
 
     /**
      * Metodo di inizializzazione che istanzia tutte le dipendenze del progetto.
+     *
+     * TODO, parte dell'inizializzazione potrebbe essere spostata nel
+     * costruttore del servizio
      */
     private static void init() throws CTException, IOException, SQLException, MaryConfigurationException {
         // 1. Configurazione e Logger
@@ -220,8 +227,10 @@ public class RadioLocal {
         long globalMinInterval = config.getLong("announcements", "global_min_interval", "600");
         announcementEngine = new AnnouncementEngine(providers, globalMinInterval);
 
+        JingleEngine jingleEngine = new JingleEngine(config);
+
         // 6. Servizio Radio (Il coordinatore)
-        service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine);
+        service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine, jingleEngine);
 
         boolean enableDiskPing = config.get("logger", "enableDiskPing", "false").equalsIgnoreCase("true");
         if (enableDiskPing) {
@@ -288,7 +297,7 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
             }
@@ -316,20 +325,25 @@ public class RadioLocal {
             }
         });
 
-        //TODO maybe restore in future...
-//        trayManager.addMenuItem("Richiesta", new java.awt.event.ActionListener() {
-//            @Override
-//            public void actionPerformed(java.awt.event.ActionEvent e) {
-//                SwingUtilities.invokeLater(new Runnable() {
-//                    @Override
-//                    public void run() {
-//                        RequestDialog dlg = new RequestDialog(library, service);
-//                        dlg.setVisible(true);
-//                    }
-//                });
-//            }
-//        });
-        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
+
+        trayManager.addMenuItem("Richiesta...", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                SwingUtilities.invokeLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        showSearchDialog();
+                    }
+                });
+            }
+        });
+
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
             }
@@ -337,18 +351,19 @@ public class RadioLocal {
 
         File ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
         File yt = new File("./res/yt-dlp.exe");
-        if ((yt.exists() || ffmpeg.exists()) && !dialogOpen) {
+        if ((yt.exists() || ffmpeg.exists())) {
         trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 SwingUtilities.invokeLater(new Runnable() {
                     @Override
                     public void run() {
+                        if (ytDownloadDlg != null) {
+                            return;
+                        }
                         try {
-                            dialogOpen = true;
-
-                            LinkInputDialog inputDlg = new LinkInputDialog();
-                            String link = inputDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
+                            ytDownloadDlg = new LinkInputDialog();
+                            String link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
                             if (link.isEmpty()) {
                                 return;
                             }
@@ -361,13 +376,19 @@ public class RadioLocal {
                         } catch (IOException | InterruptedException ex) {
                             logger.error(ex.getMessage(), ex);
                         } finally {
-                            dialogOpen = false;
+                            ytDownloadDlg = null;
                         }
                     }
                 });
             }
             });
         }
+
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+            }
+        });
 
         trayManager.addMenuItem("Seleziona cartella", new java.awt.event.ActionListener() {
             @Override
@@ -388,7 +409,7 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
             }
@@ -422,7 +443,7 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
             }
@@ -466,7 +487,7 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("--------------------", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
             }
@@ -480,6 +501,23 @@ public class RadioLocal {
                 System.exit(0);
             }
         });
+    }
+
+    private static void showSearchDialog() {
+        Platform.runLater(() -> {
+
+        if (trackSearchDlg != null) {
+            return;
+        }
+        trackSearchDlg = new TrackSearchDialog(library.getAllTracks());
+        trackSearchDlg.showAndWait().ifPresent(RadioLocal::onTrackSelected);
+        trackSearchDlg = null;
+        });
+    }
+
+    private static void onTrackSelected(Track track) {
+        logger.info("Traccia selezionata: " + track.getTitle());
+        service.addRequestedTrack(track);
     }
 
     /**
@@ -543,7 +581,8 @@ public class RadioLocal {
                         [jingle]
                         enabled = true
                         folder = ./jingle
-                        interval =
+                        random = true
+                        frequency = 2
 
                         # -----------------------------------------------------------------
                         #  Global announcements

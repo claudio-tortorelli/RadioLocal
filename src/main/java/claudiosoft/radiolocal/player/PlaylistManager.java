@@ -6,6 +6,7 @@ import claudiosoft.radiolocal.model.Track;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.random.RandomGenerator;
 
 /**
  * Coda di brani in shuffle continuo.
@@ -25,7 +26,7 @@ public class PlaylistManager {
 
     private void reshuffle() {
         shuffled = new ArrayList<>(source);
-        Collections.shuffle(shuffled);
+        Collections.shuffle(shuffled, RandomGenerator.getDefault());
         index = -1;
         LOG.info("Playlist reshuffled (%d tracks)".formatted(shuffled.size()));
     }
