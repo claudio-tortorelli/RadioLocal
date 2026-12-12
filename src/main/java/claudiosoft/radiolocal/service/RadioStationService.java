@@ -303,4 +303,13 @@ public class RadioStationService {
         String message = "Verranno riprodotti i brani all'interno della cartella %s".formatted(rootPath.toFile().getCanonicalPath());
         showBalloon("Selezione cartella", message);
     }
+
+    public void rebuildCurrentLibrary() throws IOException, SQLException, CTException {
+        Library lib = libraryScanner.scan(true); // this will rebuild local library, TODO should be optional
+        playlist = new PlaylistManager(lib.getAllTracks());
+
+        LOG.info("Rigenerata la libreria della cartella %s".formatted(libraryScanner.getRoot().toFile().getCanonicalPath()));
+
+        showBalloon("Rigenerazione forzata", "Rigenerata la libreria della cartella corrente");
+    }
 }

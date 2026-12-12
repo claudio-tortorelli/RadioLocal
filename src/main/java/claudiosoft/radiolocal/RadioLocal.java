@@ -409,6 +409,17 @@ public class RadioLocal {
             }
         });
 
+        trayManager.addMenuItem("Forza scansione cartella corrente", new java.awt.event.ActionListener() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                try {
+                    service.rebuildCurrentLibrary();
+                } catch (CTException | IOException | SQLException ex) {
+                    logger.error(ex.getMessage(), ex);
+                }
+            }
+        });
+
         trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
