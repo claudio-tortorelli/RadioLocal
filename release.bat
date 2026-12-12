@@ -6,7 +6,7 @@ echo RadioLocal Packager
 rem Usa il primo parametro come versione; se manca, usa quella predefinita.
 set "TARGET=release/RadioLocal"
 set "VERSION=%~1"
-if not defined VERSION set "VERSION=1.1.1"
+if not defined VERSION set "VERSION=1.2.0"
 
 echo versione pacchettizzata %VERSION%
 

@@ -1,4 +1,4 @@
-# 📡 RadioLocal: Descrizione Generale
+# RadioLocal: Descrizione Generale
 
 **RadioLocal** è un'applicazione desktop a scopo "sistema-tray" (tray icon), progettata per funzionare in background. Non richiede una finestra visibile sullo schermo durante l'uso; invece, interagisce tramite un'icona situata nella barra del sistema (solitamente vicino all'orologio).
 
@@ -17,7 +17,7 @@ L'applicazione funge da centro di riproduzione per la tua musica e fornisce serv
 
 ---
 
-# 🖥️ Istruzioni per l'Utente Finale
+# Istruzioni per l'Utente Finale
 
 ## 1. Avvio dell'applicazione
 1.  Assicurati di aver installato Java (JRE/JDK) e i librerie dipendenzie necessarie nell'ambiente in cui hai compilato il programma.

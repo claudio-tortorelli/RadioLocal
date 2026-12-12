@@ -1,70 +1,86 @@
 package claudiosoft.radiolocal.ui;
-import org.commonmark.node.*;
+
+import javafx.application.Application;
+import javafx.scene.web.WebView;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import javafx.stage.Window;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.layout.VBox;
+
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
 
-import javax.swing.*;
-import java.awt.*;
+public class HelpDialog extends Dialog<Void> {
 
-public class HelpDialog extends JDialog {
+    public HelpDialog(Window owner, String markdownText) {
+        setTitle("Help");
 
-    public HelpDialog(Frame owner, String markdownText) {
-        // Imposta il dialogo come modale e associa al frame proprietario
-        super(owner, "Help", true);
+        if (owner != null) {
+            initOwner(owner);
+        }
+        initModality(Modality.APPLICATION_MODAL);
 
-        setLayout(new BorderLayout());
-        setSize(500, 400);
-        setLocationRelativeTo(owner);
+        WebView webView = new WebView();
+        webView.getEngine().loadContent(convertMarkdownToHtml(markdownText));
 
-        // Processa il testo Markdown in HTML
-        String htmlContent = convertMarkdownToHtml(markdownText);
+        VBox content = new VBox(webView);
+        VBox.setVgrow(webView, javafx.scene.layout.Priority.ALWAYS);
 
-        // JEditorPane è in grado di renderizzare HTML semplice
-        JEditorPane editorPane = new JEditorPane();
-        editorPane.setContentType("text/html");
-        editorPane.setText(htmlContent);
-        editorPane.setEditable(false);
-
-        // Aggiunge lo scroll in caso di testi lunghi
-        JScrollPane scrollPane = new JScrollPane(editorPane);
-        add(scrollPane, BorderLayout.CENTER);
-
-        // Pulsante di chiusura
-        JButton closeButton = new JButton("Chiudi");
-        closeButton.addActionListener(e -> dispose());
-
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.add(closeButton);
-        add(buttonPanel, BorderLayout.SOUTH);
+        getDialogPane().setContent(content);
+        getDialogPane().getButtonTypes().add(
+                new ButtonType("Chiudi", ButtonBar.ButtonData.OK_DONE)
+        );
+        getDialogPane().setPrefSize(500, 400);
     }
 
     private String convertMarkdownToHtml(String markdown) {
         Parser parser = Parser.builder().build();
-        Node document = parser.parse(markdown);
+        org.commonmark.node.Node document = parser.parse(markdown);
         HtmlRenderer renderer = HtmlRenderer.builder().build();
 
-        // Aggiungiamo un wrapper HTML di base per migliorare il rendering in Swing
-        return "<html><body style='font-family:sans-serif; padding:10px;'>"
-                + renderer.render(document)
-                + "</body></html>";
+        return """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                    <style>
+                        body {
+                            font-family: sans-serif;
+                            padding: 10px;
+                        }
+                    </style>
+                </head>
+                <body>
+                """ + renderer.render(document) + """
+                </body>
+                </html>
+                """;
     }
 
-    // Esempio di integrazione con TrayIcon
+    // Esempio di avvio autonomo
+    public static class HelpDialogApp extends Application {
+
+        @Override
+        public void start(Stage stage) {
+            String helpContent = """
+                    # Benvenuto nell'Aiuto
+
+                    Questa è una guida in **Markdown**.
+
+                    - Supporta liste
+                    - Supporta *corsivo* e **grassetto**
+                    - Ideale per documentazione rapida.
+                    """;
+
+            HelpDialog help = new HelpDialog(stage, helpContent);
+            help.showAndWait();
+        }
+    }
+
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> {
-            // Frame invisibile necessario per il dialogo modale
-            Frame frame = new Frame();
-            frame.setVisible(false);
-
-            // Simulazione del click nel menu della TrayIcon
-            String helpContent = "# Benvenuto nell'Aiuto\n\n"
-                    + "Questa è una guida in **Markdown**.\n\n"
-                    + "- Supporta liste\n"
-                    + "- Supporta *corsivo* e **grassetto**\n"
-                    + "- Ideale per documentazione rapida.";
-
-            HelpDialog help = new HelpDialog(frame, helpContent);
-            help.setVisible(true);
-        });
+        Application.launch(HelpDialogApp.class, args);
     }
 }

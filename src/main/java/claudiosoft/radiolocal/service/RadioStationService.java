@@ -171,6 +171,10 @@ public class RadioStationService {
     }
 
     /* ------------------- UI Tray ------------------- */
+    private void showBalloon(String title, String message) throws CTException {
+        EventQueue.invokeLater(() -> tray.displayMessage(title, message, TrayIcon.MessageType.INFO));
+    }
+
     private void showBalloon(Track track) throws CTException {
         showBalloon(track, null);
     }
@@ -189,8 +193,7 @@ public class RadioStationService {
                 msg = "Artist: " + track.getArtist();
             }
             
-            EventQueue.invokeLater(()
-                    -> tray.displayMessage(title, msg, TrayIcon.MessageType.INFO));
+            EventQueue.invokeLater(() -> tray.displayMessage(title, msg, TrayIcon.MessageType.INFO));
         }
     }
 
@@ -290,9 +293,14 @@ public class RadioStationService {
         System.exit(0);
     }
 
-    public void setLibraryRoot(Path rootPath) throws IOException, SQLException {
+    public void setLibraryRoot(Path rootPath) throws IOException, SQLException, CTException {
         libraryScanner = new LibraryScanner(rootPath);
         Library lib = libraryScanner.scan(true); // this will rebuild local library, TODO should be optional
         playlist = new PlaylistManager(lib.getAllTracks());
+
+        LOG.info("Selezionata la cartella %s".formatted(rootPath.toFile().getCanonicalPath()));
+
+        String message = "Verranno riprodotti i brani all'interno della cartella %s".formatted(rootPath.toFile().getCanonicalPath());
+        showBalloon("Selezione cartella", message);
     }
 }

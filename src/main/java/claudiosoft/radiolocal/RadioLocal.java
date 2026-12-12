@@ -65,9 +65,11 @@ public class RadioLocal {
     private static AnnouncementEngine announcementEngine;
     private static RadioStationService service;
 
-    private static TrackSearchDialog trackSearchDlg;
     private static boolean libraryScanned = false;
+
+    private static TrackSearchDialog trackSearchDlg;
     private static LinkInputDialog ytDownloadDlg;
+    private static HelpDialog helpDlg;
 
     private static final ScheduledExecutorService logScheduler = Executors.newSingleThreadScheduledExecutor();
 
@@ -131,6 +133,7 @@ public class RadioLocal {
 
         // splash screen
         String splashName = config.get("main", "splash", "all");
+        String radioName = config.get("main", "radioName", "RadioLocal");
         if (!splashName.equalsIgnoreCase("none")) {
             try {
                 Platform.startup(() -> {
@@ -140,7 +143,7 @@ public class RadioLocal {
                         SplashScreen.show(
                                 Path.of(SPLASH_FOLDER),
                                 "ClaudioSoft",
-                                "RadioLocal",
+                                radioName,
                                 Version.getVersion(),
                                 4.0,
                                 splashName
@@ -331,7 +334,7 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("Richiesta...", new java.awt.event.ActionListener() {
+        trayManager.addMenuItem("Richiesta", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 SwingUtilities.invokeLater(new Runnable() {
@@ -393,17 +396,14 @@ public class RadioLocal {
         trayManager.addMenuItem("Seleziona cartella", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                SwingUtilities.invokeLater(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            Optional<Path> path = FolderPopup.showDialog(null, Path.of(config.get("main", "root")));
-                            if (path.isPresent() && !path.isEmpty()) {
-                                service.setLibraryRoot(path.get());
-                            }
-                        } catch (CTException | IOException | SQLException ex) {
-                            logger.error(ex.getMessage(), ex);
+                Platform.runLater(() -> {
+                    try {
+                        Optional<Path> path = FolderPopup.showDialog(null, Path.of(config.get("main", "root")));
+                        if (path.isPresent() && !path.isEmpty()) {
+                            service.setLibraryRoot(path.get());
                         }
+                    } catch (CTException | IOException | SQLException ex) {
+                        logger.error(ex.getMessage(), ex);
                     }
                 });
             }
@@ -464,12 +464,11 @@ public class RadioLocal {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 logger.info("Visualizza l'help");
-                SwingUtilities.invokeLater(() -> {
-                    // Frame invisibile necessario per il dialogo modale
-                    Frame frame = new Frame();
-                    frame.setVisible(false);
 
-                    // Simulazione del click nel menu della TrayIcon
+                if (helpDlg != null) {
+                    return;
+                }
+                Platform.runLater(() -> {
                     File helpFile = new File("./res/help.md");
                     if (!helpFile.exists()) {
                         logger.error("no help file");
@@ -478,10 +477,12 @@ public class RadioLocal {
                     String helpContent;
                     try {
                         helpContent = Files.readString(helpFile.toPath());
-                        HelpDialog help = new HelpDialog(frame, helpContent);
-                        help.setVisible(true);
+                        helpDlg = new HelpDialog(null, helpContent);
+                        helpDlg.showAndWait();
                     } catch (IOException ex) {
                         logger.error(ex.getMessage(), ex);
+                    } finally {
+                        helpDlg = null;
                     }
                 });
             }
@@ -516,7 +517,6 @@ public class RadioLocal {
     }
 
     private static void onTrackSelected(Track track) {
-        logger.info("Traccia selezionata: " + track.getTitle());
         service.addRequestedTrack(track);
     }
 

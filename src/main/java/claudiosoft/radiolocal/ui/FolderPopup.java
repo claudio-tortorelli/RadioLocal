@@ -1,167 +1,156 @@
 package claudiosoft.radiolocal.ui;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.event.ActionEvent;
+import javafx.geometry.Insets;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.layout.BorderPane;
+import javafx.stage.Window;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.Optional;
+import java.util.stream.Stream;
 
-public final class FolderPopup extends JDialog {
+public final class FolderPopup {
 
-    private final Path root;
-    private Path current;
-    private Path result;
+    private FolderPopup() {
+    }
 
-    private final DefaultListModel<Path> model = new DefaultListModel<>();
-    private final JList<Path> list = new JList<>(model);
-    private final JLabel location = new JLabel();
+    /**
+     * Mostra il selettore e restituisce la cartella scelta, oppure
+     * Optional.empty() se l'utente annulla. Da chiamare sul JavaFX Application
+     * Thread.
+     */
+    public static Optional<Path> showDialog(Window owner, Path root) {
+        Path normalizedRoot = root.toAbsolutePath().normalize();
 
-    private FolderPopup(Window owner, Path root) {
-        super(owner, "Seleziona cartella", ModalityType.APPLICATION_MODAL);
+        if (!Files.isDirectory(normalizedRoot)) {
+            throw new IllegalArgumentException(
+                    "La root non è una cartella: " + normalizedRoot);
+        }
 
-        this.root = root.toAbsolutePath().normalize();
-        this.current = this.root;
+        Dialog<Path> dialog = new Dialog<>();
+        dialog.setTitle("Seleziona cartella");
 
-        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        list.setCellRenderer(new DefaultListCellRenderer() {
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
+
+        ButtonType selectType
+                = new ButtonType("Seleziona", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType
+                = new ButtonType("Annulla", ButtonBar.ButtonData.CANCEL_CLOSE);
+
+        dialog.getDialogPane().getButtonTypes().addAll(selectType, cancelType);
+
+        Label location = new Label();
+        ListView<Path> list = new ListView<>();
+        ObservableList<Path> entries = FXCollections.observableArrayList();
+        list.setItems(entries);
+
+        Path[] current = {normalizedRoot};
+
+        list.setCellFactory(view -> new ListCell<>() {
             @Override
-            public Component getListCellRendererComponent(
-                    JList<?> list, Object value, int index,
-                    boolean isSelected, boolean cellHasFocus) {
-                JLabel label = (JLabel) super.getListCellRendererComponent(
-                        list, value, index, isSelected, cellHasFocus);
-                Path path = (Path) value;
-                label.setText(path.equals(current.getParent())
-                        ? "⬆  .."
-                        : "📁  " + path.getFileName());
-                return label;
-            }
-        });
+            protected void updateItem(Path path, boolean empty) {
+                super.updateItem(path, empty);
 
-        JButton selectButton = new JButton("Seleziona");
-        JButton cancelButton = new JButton("Annulla");
-
-        selectButton.addActionListener(e -> selectCurrentEntry());
-        cancelButton.addActionListener(e -> dispose());
-
-        list.addMouseListener(new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2) {
-                    enterSelectedFolder();
+                if (empty || path == null) {
+                    setText(null);
+                } else if (current[0].getParent() != null
+                        && path.equals(current[0].getParent())) {
+                    setText("⬆  ..");
+                } else {
+                    setText("📁  " + path.getFileName());
                 }
             }
         });
 
-        list.addListSelectionListener(e -> {
-            if (!e.getValueIsAdjusting()) {
-                selectButton.setEnabled(list.getSelectedValue() != null);
+        Runnable refresh = () -> {
+            location.setText(current[0].toString());
+            entries.clear();
+
+            Path parent = current[0].getParent();
+            if (parent != null && !current[0].equals(normalizedRoot)) {
+                entries.add(parent);
+            }
+
+            try (Stream<Path> children = Files.list(current[0])) {
+                children
+                        .filter(Files::isDirectory)
+                        .sorted(Comparator.comparing(
+                                path -> path.getFileName().toString(),
+                                String.CASE_INSENSITIVE_ORDER))
+                        .forEach(entries::add);
+            } catch (IOException e) {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.initOwner(dialog.getDialogPane().getScene().getWindow());
+                alert.setTitle("Errore");
+                alert.setHeaderText("Impossibile leggere la cartella");
+                alert.setContentText(e.getMessage());
+                alert.showAndWait();
+            }
+
+            list.getSelectionModel().clearSelection();
+        };
+
+        Runnable enterSelectedFolder = () -> {
+            Path selected = list.getSelectionModel().getSelectedItem();
+            if (selected != null && Files.isDirectory(selected)) {
+                current[0] = selected;
+                refresh.run();
+            }
+        };
+
+        list.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY
+                    && event.getClickCount() == 2) {
+                enterSelectedFolder.run();
             }
         });
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(cancelButton);
-        buttons.add(selectButton);
+        BorderPane content = new BorderPane();
+        content.setTop(location);
+        content.setCenter(list);
+        BorderPane.setMargin(location, new Insets(8, 8, 8, 8));
+        content.setPadding(new Insets(4));
 
-        setLayout(new BorderLayout(8, 8));
-        location.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 8));
-        add(location, BorderLayout.NORTH);
-        add(new JScrollPane(list), BorderLayout.CENTER);
-        add(buttons, BorderLayout.SOUTH);
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().setPrefSize(420, 320);
 
-        setPreferredSize(new Dimension(420, 320));
-        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        refreshFolders();
-        pack();
-        setLocationRelativeTo(owner);
-    }
+        var selectButton = dialog.getDialogPane().lookupButton(selectType);
+        selectButton.disableProperty().bind(
+                list.getSelectionModel().selectedItemProperty().isNull());
 
-    /**
-     * Mostra il popup e restituisce il percorso assoluto scelto, oppure
-     * Optional.empty() se l'utente annulla.
-     */
-    public static Optional<Path> showDialog(Window owner, Path root) {
-        if (!Files.isDirectory(root)) {
-            throw new IllegalArgumentException("La root non è una cartella: " + root);
-        }
-
-        FolderPopup[] dialog = new FolderPopup[1];
-        Runnable show = () -> {
-            dialog[0] = new FolderPopup(owner, root);
-            dialog[0].setVisible(true);
-        };
-
-        try {
-            if (SwingUtilities.isEventDispatchThread()) {
-                show.run();
-            } else {
-                SwingUtilities.invokeAndWait(show);
+        // La voce ".." naviga alla cartella padre invece di chiudere il dialogo.
+        selectButton.addEventFilter(ActionEvent.ACTION, event -> {
+            Path selected = list.getSelectionModel().getSelectedItem();
+            if (selected != null && selected.equals(current[0].getParent())) {
+                event.consume();
+                enterSelectedFolder.run();
             }
-        } catch (Exception e) {
-            throw new RuntimeException("Impossibile mostrare il popup", e);
-        }
+        });
 
-        return Optional.ofNullable(dialog[0].result);
-    }
+        dialog.setResultConverter(button -> {
+            if (button == selectType) {
+                Path selected = list.getSelectionModel().getSelectedItem();
+                return selected == null ? null : selected.toAbsolutePath().normalize();
+            }
+            return null;
+        });
 
-    private void refreshFolders() {
-        model.clear();
-        location.setText(current.toString());
-
-        // Aggiunge la cartella padre solo se non si è nella root.
-        if (!current.equals(root)) {
-            model.addElement(current.getParent());
-        }
-
-        try (var children = Files.list(current)) {
-            children.filter(Files::isDirectory)
-                    .sorted(Comparator.comparing(
-                            p -> p.getFileName().toString(),
-                            String.CASE_INSENSITIVE_ORDER))
-                    .forEach(model::addElement);
-        } catch (IOException e) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Impossibile leggere la cartella:\n" + e.getMessage(),
-                    "Errore",
-                    JOptionPane.ERROR_MESSAGE);
-        }
-
-        list.clearSelection();
-    }
-
-    private void enterSelectedFolder() {
-        Path selected = list.getSelectedValue();
-        if (selected == null) {
-            return;
-        }
-
-        if (selected.equals(current.getParent())) {
-            current = selected;
-        } else if (Files.isDirectory(selected)) {
-            current = selected;
-        }
-
-        refreshFolders();
-    }
-
-    private void selectCurrentEntry() {
-        Path selected = list.getSelectedValue();
-        if (selected == null) {
-            return;
-        }
-
-        // La voce ".." serve alla navigazione, non è selezionabile come risultato.
-        if (selected.equals(current.getParent())) {
-            enterSelectedFolder();
-            return;
-        }
-
-        result = selected.toAbsolutePath().normalize();
-        dispose();
+        refresh.run();
+        return dialog.showAndWait();
     }
 }
