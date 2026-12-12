@@ -358,29 +358,26 @@ public class RadioLocal {
         trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                SwingUtilities.invokeLater(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (ytDownloadDlg != null) {
+                Platform.runLater(() -> {
+                    if (ytDownloadDlg != null) {
+                        return;
+                    }
+                    try {
+                        ytDownloadDlg = new LinkInputDialog();
+                        String link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
+                        if (link.isEmpty()) {
                             return;
                         }
-                        try {
-                            ytDownloadDlg = new LinkInputDialog();
-                            String link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
-                            if (link.isEmpty()) {
-                                return;
-                            }
-                            new File("downloads").mkdir();
-                            logger.info("starting download " + link);
-                            YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of("downloads"));
-                            downloader.downloadMp3(link);
-                            logger.info("donwload finished");
-                            JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
-                        } catch (IOException | InterruptedException ex) {
-                            logger.error(ex.getMessage(), ex);
-                        } finally {
-                            ytDownloadDlg = null;
-                        }
+                        new File("downloads").mkdir();
+                        logger.info("starting download " + link);
+                        YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of("downloads"));
+                        downloader.downloadMp3(link);
+                        logger.info("download finished");
+                        JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
+                    } catch (IOException | InterruptedException ex) {
+                        logger.error(ex.getMessage(), ex);
+                    } finally {
+                        ytDownloadDlg = null;
                     }
                 });
             }

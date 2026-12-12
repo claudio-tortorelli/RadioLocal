@@ -1,62 +1,123 @@
 package claudiosoft.radiolocal.ui;
 
-import javax.swing.*;
-import java.awt.*;
-import java.awt.event.KeyEvent;
+import javafx.geometry.Insets;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
 
-public class LinkInputDialog extends JDialog {
+import java.net.URI;
+
+public final class LinkInputDialog {
+
+    public LinkInputDialog() {
+    }
 
     /**
-     * Mostra un dialogo modale con un campo di testo.
-     *
-     * @return il testo inserito se si preme OK, altrimenti una stringa vuota.
+     * Mostra il dialogo e restituisce il link valido inserito, oppure una
+     * stringa vuota se l'utente annulla. Da chiamare sul JavaFX Application
+     * Thread.
      */
-    public static String showDialog(Frame owner, String title, String label) {
-        JDialog dialog = new JDialog(owner, title, true);
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+    public String showDialog(Window owner, String title, String label) {
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setTitle(title);
 
-        final String[] result = {""};
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
 
-        JTextField field = new JTextField(30);
-        JButton btnOk = new JButton("OK");
-        JButton btnCancel = new JButton("Annulla");
+        ButtonType okType = new ButtonType("OK", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelType = new ButtonType("Annulla", ButtonBar.ButtonData.CANCEL_CLOSE);
+        dialog.getDialogPane().getButtonTypes().addAll(okType, cancelType);
 
-        btnOk.addActionListener(e -> {
-            result[0] = field.getText().trim();
-            dialog.dispose();
+        TextField field = new TextField();
+        field.setPromptText("https://esempio.com");
+        field.setPrefColumnCount(30);
+
+        Label error = new Label("Inserisci un link web valido (http:// o https://).");
+        error.setStyle("-fx-text-fill: #b00020;");
+        error.setVisible(false);
+        error.setManaged(false);
+
+        installContextMenu(field);
+
+        VBox content = new VBox(8, new Label(label), field, error);
+        content.setPadding(new Insets(12));
+        dialog.getDialogPane().setContent(content);
+
+        var okButton = dialog.getDialogPane().lookupButton(okType);
+        okButton.setDisable(true);
+
+        field.textProperty().addListener((observable, oldText, newText) -> {
+            boolean valid = isWebUrl(newText);
+            okButton.setDisable(!valid);
+            error.setVisible(!newText.isBlank() && !valid);
+            error.setManaged(!newText.isBlank() && !valid);
         });
-        btnCancel.addActionListener(e -> {
-            result[0] = "";
-            dialog.dispose();
+
+        dialog.setResultConverter(button -> {
+            if (button == okType) {
+                return field.getText().trim();
+            }
+            return "";
         });
 
-        // Invio = OK, Esc = Annulla
-        dialog.getRootPane().setDefaultButton(btnOk);
-        dialog.getRootPane().registerKeyboardAction(
-                e -> dialog.dispose(),
-                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
-                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.setOnShown(event -> field.requestFocus());
 
-        JPanel center = new JPanel(new BorderLayout(5, 5));
-        center.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
-        center.add(new JLabel(label), BorderLayout.NORTH);
-        center.add(field, BorderLayout.CENTER);
+        return dialog.showAndWait().orElse("");
+    }
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttons.add(btnCancel);
-        buttons.add(btnOk);
+    private boolean isWebUrl(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
 
-        dialog.setLayout(new BorderLayout());
-        dialog.add(center, BorderLayout.CENTER);
-        dialog.add(buttons, BorderLayout.SOUTH);
-        dialog.pack();
-        dialog.setResizable(false);
-        dialog.setLocationRelativeTo(owner);
+        try {
+            URI uri = URI.create(text.trim());
+            String scheme = uri.getScheme();
 
-        // setVisible(true) su un dialogo modale blocca finché il dialogo non viene chiuso
-        field.requestFocusInWindow();
-        dialog.setVisible(true);
+            return ("http".equalsIgnoreCase(scheme)
+                    || "https".equalsIgnoreCase(scheme))
+                    && uri.getHost() != null
+                    && !uri.getHost().isBlank();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
 
-        return result[0];
+    private void installContextMenu(TextField field) {
+        MenuItem cut = new MenuItem("Taglia");
+        cut.setOnAction(event -> field.cut());
+        cut.disableProperty().bind(field.selectedTextProperty().isEmpty());
+
+        MenuItem copy = new MenuItem("Copia");
+        copy.setOnAction(event -> field.copy());
+        copy.disableProperty().bind(field.selectedTextProperty().isEmpty());
+
+        MenuItem paste = new MenuItem("Incolla");
+        paste.setOnAction(event -> {
+            Clipboard clipboard = Clipboard.getSystemClipboard();
+            if (clipboard.hasString()) {
+                field.replaceSelection(clipboard.getString());
+            }
+        });
+        paste.setDisable(!Clipboard.getSystemClipboard().hasString());
+
+        // Aggiorna lo stato di "Incolla" quando si apre il menu contestuale.
+        ContextMenu menu = new ContextMenu(cut, copy, paste,
+                new MenuItem("Seleziona tutto"));
+        MenuItem selectAll = menu.getItems().get(3);
+        selectAll.setOnAction(event -> field.selectAll());
+
+        menu.setOnShowing(event
+                -> paste.setDisable(!Clipboard.getSystemClipboard().hasString()));
+
+        field.setContextMenu(menu);
     }
 }
