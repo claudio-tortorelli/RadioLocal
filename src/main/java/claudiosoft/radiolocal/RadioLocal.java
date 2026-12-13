@@ -345,48 +345,49 @@ public class RadioLocal {
             }
         });
 
-        trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-            }
-        });
-
         File ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
         File yt = new File("./res/yt-dlp.exe");
         if ((yt.exists() || ffmpeg.exists())) {
-        trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                Platform.runLater(() -> {
-                    if (ytDownloadDlg != null) {
-                        return;
-                    }
-                    try {
-                        ytDownloadDlg = new LinkInputDialog();
-                        String link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
-                        if (link.isEmpty()) {
+
+            trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                }
+            });
+
+            trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    Platform.runLater(() -> {
+                        if (ytDownloadDlg != null) {
                             return;
                         }
-
-                        String downloadFolder = "Downloads";
                         try {
-                            downloadFolder = "%s/Downloads".formatted(config.get("main", "root"));
-                        } catch (CTException ex) {
+                            ytDownloadDlg = new LinkInputDialog();
+                            String link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
+                            if (link.isEmpty()) {
+                                return;
+                            }
+
+                            String downloadFolder = "Downloads";
+                            try {
+                                downloadFolder = "%s/Downloads".formatted(config.get("main", "root"));
+                            } catch (CTException ex) {
+                                logger.error(ex.getMessage(), ex);
+                            }
+                            new File(downloadFolder).mkdir();
+                            logger.info("starting download " + link);
+                            YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of(downloadFolder));
+                            downloader.downloadMp3(link);
+                            logger.info("download finished");
+                            JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
+                        } catch (IOException | InterruptedException ex) {
                             logger.error(ex.getMessage(), ex);
+                        } finally {
+                            ytDownloadDlg = null;
                         }
-                        new File(downloadFolder).mkdir();
-                        logger.info("starting download " + link);
-                        YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of(downloadFolder));
-                        downloader.downloadMp3(link);
-                        logger.info("download finished");
-                        JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
-                    } catch (IOException | InterruptedException ex) {
-                        logger.error(ex.getMessage(), ex);
-                    } finally {
-                        ytDownloadDlg = null;
-                    }
-                });
-            }
+                    });
+                }
             });
         }
 

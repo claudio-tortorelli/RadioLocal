@@ -5,319 +5,312 @@ Una piccola radio desktop con estensioni intelligenti, gestita via audio stream 
 **Lingua:** Italiano (predefinita per le impostazioni e le TTS)  
 **Licenza:** Proprietaria (claudiosoft)
 
----
+> **RadioLocal** è una piattaforma radiofonica desktop sviluppata in Java (JVM), capace di gestire librerie musicali locali, scaricamento automatico da YouTube e funzionalità avanzate come la sintesi vocale (TTS) e le notifiche intelligenti.
 
-## 1. Descrizione del Progetto
-
-**RadioLocal** è un'applicazione desktop Java costruita per replicare l'esperienza di una radio locale. Le sue funzioni principali includono:
-
-*   **Streaming Audio:** Gestione nativa di flussi MP3 e OGG tramite `com.googlecode.soundlibs`.
-*   **Sintesi Vocale (TTS):** Due implementazioni disponibili:
-    *   **MaryTTS:** Utilizza il motore del progetto DFKI (in-process per l'audio).
-    *   **eSpeak:** Opzione alternativa per la sintesi vocale (nativo).
-*   **Comunicazione:** La radio non è solo musica. È progettata per annunciare:
-    *   Le nuove tracce (nome e album).
-    *   Curiosità sull'artista (API Wikipedia).
-    *   La situazione meteo (OpenWeather API).
-    *   Le notizie di tendenza (News API).
-*   **Gestione Richieste:** L'utente può scegliere il proprio brano tramite una finestra dialoguale o tramite hot-key.
-*   **Controllo Global:** Tasti di sistema (via `JNativeHook`) per pause, volume, skip e richiesta.
-*   **Tray Icon:** Icona in taskbar con notifiche (balloons) per gli annunci.
+Questa documentazione si divide in due parti:
+1.  **Guida Utente**: Come usare il software.
+2.  **Guida Sviluppatore**: Implementazione tecnica delle classi principali (`PlaylistManager`, `RadioStationService`).
 
 ---
 
-## 2. Architettura e Dipendenze
+# 1) Documentazione Utente
 
-### Struttura del Progetto (Maven)
-Il progetto utilizza Maven e Java 17. La struttura principale segue uno standard `claudiosoft`.
+## 1.1 Installazione e Configurazione
 
-### Dipendenze Principali
+Per prima cosa è necessario avere installato il JDK in ambiente Linux o Windows. Il programma scarica automaticamente le dipendenze, ma richiede alcuni strumenti esterni per funzionare correttamente.
 
-*   **Audio (Playback e Decodifica):**
-    *   `mp3spi` / `jlayer` / `vorbisspi`: Decodifica MP3/Ogg.
-    *   `jaudiotagger`: Lettura metadati ID3/OGG dai file locali.
-    *   `sqlite-jdbc`: Persistenza dei dati.
-*   **TTS (Sintesi Vocale):**
-    *   `marytts-runtime` / `marytts-lang-it`: TTS locale di alta qualità.
-    *   `voice-cmu-slt-hsmm` / `voice-istc-lucia-hsmm` (Dipendenze Mary).
-    *   `jna`: Utilizzata indirettamente per eSpeak (o nativo su Linux).
-*   **UI e Interfacce:**
-    *   `swing`: Per finestre e dialoghi.
-    *   `jnativehook`: Per hot-key globali (tasti ESC combinati).
-    *   `tray`: Icona di sistema.
-*   **Utility e Logging:**
-    *   `slf4j` / `logback`: Logging (file locale).
-    *   `jackson-databind`: Parsing API JSON.
-    *   `commons-io`: File I/O.
-    *   `ctutils` (Dipendenza interna): Utilità generiche (Config, Logger, Exception).
+### Requisiti Hardware/Software
+-   **Java Runtime** (JRE/JDK) configurato nel path di `java`.
+-   **FFmpeg**: Deve essere presente a `/res/ffmpeg/bin/ffmpeg.exe` (Windows).
+-   **yt-dlp**: Deve essere presente a `/res/yt-dlp.exe` per il download video.
 
----
-
-## 3. Componenti Chiave e Logica
-
-### `RadioLocal` (Main)
-Punto di ingresso.
-*   Carica la configurazione (`radiolocal.cfg`).
-*   Avvia lo scanner della libreria (`LibraryScanner`).
-*   Imposta il logger.
-*   Avvia il servizio principale (`RadioStationService`) in modo asincrono (thread dedicato).
-*   Registra un `shutdown-hook` per pulire risorse.
-
-### `RadioStationService` (Core)
-È il motore del sistema.
-*   **Gestione Coda:** Tiene traccia delle richieste (`BlockingQueue`).
-*   **Ciclo di Gioco (PlayLoop):**
-    1.  **Forza (Esc+Left):** Predisponga la traccia per il prossimo brano.
-    2.  **Richiesta:** Prende la prossima traccia dalla coda.
-    3.  **Shuffle:** Prende un brano casuale dalla libreria.
-*   **Speaker:** Costruisce il testo da dire e invia il `Future` al `MarySpeaker`/`EspeakSpeaker`.
-*   **Hotkey Wrapper:** Delega le interazioni (volume, pausa) a `GlobalHotkeyManager`.
-*   **Tray Icon:** Aggiorna lo status e le notifiche.
-
-### `AnnouncementEngine` + Provider
-Il cervello dei messaggi vocali.
-*   **Logic:** Decide se fare un annuncio (probabilistico) e seleziona il provider (Meteo, Artist, News).
-*   **Provider:**
-    *   `ArtistInfoProvider`: Chiama Wikipedia API.
-    *   `WeatherProvider`: Chiama OpenWeather API.
-    *   `NewsProvider`: Chiama NewsAPI.
-
-### `JavaSoundAudioPlayer`
-Gestisce il playback MP3/OGG e le voci TTS.
-*   Supporta pause, volume, stop.
-*   Converte il TTS in WAV tramite MaryTTS.
-*   Utilizza `SourceDataLine` per la gestione del mixer.
-
-### `GlobalHotkeyManager`
-Usa `JNativeHook` per intercettare tasti globali.
-*   Gestisce combinazioni tipo `ESC + UP` (Volume up) o `ESC + H` (Help).
-*   Supporta anche `Ctrl + Shift` se configurato.
-
----
-
-## 4. Configurazione e Setup
-
-La configurazione avviene tramite il file `radiolocal.cfg`.
-
-### Esempio di `radiolocal.cfg`
-
+### Configurazione
+La configurazione avviene tramite il file `.txt`: `radiolocal_config.txt`. Si trova di default nella directory dell'applicazione o è leggibile dal menu trayer.
+Ecco alcuni parametri chiave da configurare:
 ```properties
-# -------------------------------------------------
-#  Main
-# -------------------------------------------------
-[main]
-root = E:\Music
- 
-startVolume = 50
-volumeStep = 5
+# Spostamento root musicale (path assoluto o relativo)
+root = ./myMusic
 
+# Abilita il TTS (Sintesi vocale)
 enableSpeaker = true
-speakerType = marytts
-enableHotKeys = true
-showBalloon = true
+speakerType = marytts # oppure 'espeak'
 
-# -------------------------------------------------
-#  Logger
-# -------------------------------------------------
-[logger]
-file = radiolocal.log
-level = NORMAL
-
-# -------------------------------------------------
-#  TTS –  eSpeak (locale, binario “light”)
-# -------------------------------------------------
-[espeak]
-# Percorso assoluto o relativo dell’eseguibile espeak (se non è nel PATH)
-path = "C:\Program Files\eSpeak NG\espeak-ng.exe"
-
-# Voce da usare (it, en-us, …). Il formato è quello di eSpeak:
-#   <lang>+<variant>   (es. it+f2 = voce femminile italiana)
-voice = it+f2
-
-# Velocità parole (default 130; valori 80‑450)
-speed = 130
-
-# -------------------------------------------------
-#  TTS –  MaryTTS (server locale HTTP)
-# -------------------------------------------------
-[marytts]
-# URL del server MaryTTS (di default è il server che parte con “java -jar marytts-5.2.jar”)
-url = http://localhost:59125/process
-
-# Voce da usare (es. it_IT+marc oppure en_US+alan)
-voice = istc-lucia-hsmm
-
-# Tipo di output (WAVE_FILE è quello più semplice da riprodurre)
-output = audio/WAVE_FILE
-
-
-# -----------------------------------------------------------------
-#  Global announcements
-# -----------------------------------------------------------------
-global_min_interval = 600
-
-# -----------------------------------------------------------------
-#  Meteo (OpenWeatherMap)
-# -----------------------------------------------------------------
+# API per Meteo e News
 [weather]
-enabled = false
-location = Arezzo,IT          
-apiKey = ************
-interval = 3600
+apiKey = tua_key_openweathermap
 
-# -----------------------------------------------------------------
-#  Artist info
-# -----------------------------------------------------------------
+[announcements]
+news_api_key = tua_key_newsapi
+```
+
+## 1.2 Utilizzo Principale
+
+### Libreria Locale
+Il programma scansiona automaticamente una cartella indicata in `radiolocal_config.txt`. I brani presenti (MP3, OGG, WAV) vengono catalogati con il nome dell'Artista e dell'Album dedotti dai tag ID3 o dal path del file.
+
+**Cosa fare:**
+1.  Apri RadioLocal.
+2.  Seleziona la cartella musicale principale tramite il menu System Tray (icona a sinistra).
+3.  Il programma inizierà ad analizzare le tracce presenti.
+
+### Riproduzione e Playlist
+Il software riproduce le tracce in **shuffling continuo**. Quando si finisce una lista, ne genera una nuova casualmente.
+
+**Azioni disponibili:**
+-   **Tracce Successive**: Tasto "Next" o combinazione tasti globali (`ESC` + Frecce).
+-   **Pausa/Ripresa**: Usa il pulsante di pause nel menu trayer o i tasti `ESC` + P.
+-   **Volume**: Usa il volume presente nel tray (icona) o `ESC` + Freccia su/giù.
+
+## 1.3 Caricamento YouTube e Conversione MP3
+
+RadioLocal può scaricare brani da YouTube e convertirli in MP3 localmente.
+
+### Scaricare Singola Traccia
+1.  Apri il menu System Tray (icona radio).
+2.  Seleziona voce **"Download youtube link"**.
+3.  Incolla l'URL del video su YouTube nella finestra che appare.
+4.  Il file MP3 verrà creato nella directory `./Downloads` e verrà aggiunto alla libreria locale automaticamente al successivo scansionamento.
+
+### Scarico Massivo (HitParade Italia)
+Se vuoi scaricare una lista completa di brani dell'anno corrente da HitParadeItalia:
+1.  Avvia il programma dalla console come script Java.
+2.  Usa l'esempio in `ItalianHitDownloader.java`.
+3.  Il programma si scaricherà automaticamente le tracce e convertirle in MP3 (fino al limite di tempo/configurazione).
+
+## 1.4 Annunci Intelligenti (TTS)
+
+RadioLocal può annunciare automaticamente informazioni sulle tracce o news esterne utilizzando la sintesi vocale integrata.
+
+### Funzionalità
+-   **Annuncio Artistico**: Legge il nome dell'artista e l'introduzione dalla Wikipedia (se disponibile).
+-   **Meteo**: Legge la temperatura in tempo reale nella località configurata.
+-   **News**: Annuncia le prime notizie di oggi.
+
+### Come Attivarli
+Devi abilitare le provider nel menu System Tray o tramite config:
+```properties
+[weather]
+enabled = true
+interval = 1 # Ogni 60 secondi (default)
+
 [artist]
-enabled = false
+enabled = true
+interval = 60 # Ogni 60 secondi
 
-# -----------------------------------------------------------------
-#  News
-# -----------------------------------------------------------------
 [news]
-enabled = false
-
+enabled = true
+interval = 60
 ```
 
-### Avvio
-```bash
-mvn clean package
-java -jar target/RadioLocal-1.0.0-SNAPSHOT.jar
-```
+> **Nota**: Attivare il TTS richiede una voce configurata (es. MaryTTS o eSpeak). Se disabilitato, le funzionalità non si attivano.
+
+## 1.5 Comandi Globali (Hotkeys)
+
+Per un'esperienza più fluida su Windows/Linux/Mac, usa i tasti globali:
+-   `ESC` + Freccia Su: Volume +
+-   `ESC` + Freccia Giù: Volume -
+-   `ESC` + Frecce Destra/ sinistra: Brano Successivo/Precedente
+-   `ESC` + I: Info Artista Forzata
+-   `ESC` + P: Pause/Ripresa
+-   `ESC` + Q: Uscita (Chiusura App)
+-   `ESC` + H: Mostra Help
 
 ---
 
-# RadioLocal: Developer Documentation
+# 2) Documentazione per lo Sviluppatore
 
-## Project Overview
-**RadioLocal** is a desktop application (Java 21) that functions as a local radio player and voice assistant. It manages a local music library, playback via system audio, and text-to-speech (TTS) announcements (weather, news, artist info). Key features include YouTube downloading and integration with external tools for track extraction.
+Questa sezione è rivolta agli sviluppatori che vogliono comprendere l'architettura interna o estendere le funzionalità.
 
-## Technology Stack
--   **Language:** Java 21
--   **GUI:** Swing (`java.awt`, `javax.swing`)
--   **Audio Playback:** Java Sound API (`javax.sound.sampled`)
--   **Data Storage:** SQLite (via JDBC)
--   **System Trays & Hotkeys:** JNativeHook (`com.github.kwhat.jnativehook`)
--   **Metadata Parsing:** JAudioTagger (`org.jaudiotagger`)
--   **TTS Engines:** `MaryTTS` / `eSpeak-ng`
--   **Web/Download Tools:** `yt-dlp`, OpenWeatherMap, NewsAPI
+## 2.1 Architettura
+Il sistema è modularizzato in classi responsabili di compiti specifici, orchestrato principalmente da `RadioStationService`.
 
----
+-   **Core**: Gestisce lo stato globale e la riproduzione sequenziale (shuffling).
+-   **I/O & Servizi**: Gestione librerie locali (`LibraryScanner`), API Web (`ArtistInfoProvider`, `WeatherProvider`).
+-   **Input/Output**: Player Audio, TTS Engine, Hotkeys Globali.
 
-## Project Structure & Dependencies
+## 2.2 File di Configurazione
 
-### Core Modules
-1.  **`RadioLocal.java`**: Application Entry Point. Initializes config, logger, scanner, and the service manager.
-2.  **`model` Package** (`Artist`, `Album`, `Track`, `Library`): Data structures for the music catalog. Immutable entities where possible.
-3.  **`scanner` Package** (`LibraryScanner`): Scans directories for audio files, reads ID3 tags, infers metadata from file paths, and persists to SQLite.
-4.  **`player` Package** (`AudioPlayer`, `JavaSoundAudioPlayer`): Handles playback logic, shuffling (shuffled via `PlaylistManager`), volume control.
-5.  **`service` Package** (`RadioStationService`): Business logic coordinator. Manages the queue of tracks, handles hotkey requests, and triggers TTS announcements.
-6.  **`speaker` Package** (`EspeakSpeaker`, `MarySpeaker`, `AnnouncementEngine`): Handles Text-to-Speech synthesis (external binaries/JAR) and schedules weather/news/artist announcements.
-7.  **`ui` & `tray` Packages**: `TrayIconManager` (UI container), `FolderPopup`, `LinkInputDialog`.
+Il file di configurazione è leggibile dal formato a sezioni `[]`.
 
-### External Dependencies
-The project requires external executables or jars to be present in specific locations:
-1.  `./res/ffmpeg/bin/ffmpeg.exe` (or Linux equivalent).
-2.  `./res/yt-dlp.exe` (Binary executable for yt-dlp).
-3.  Optional: `espeak-ng.exe` or local MaryTTS JAR support.
-
----
-
-## Core Components Architecture
-
-### 1. Initialization Flow (`RadioLocal.main`)
-The application follows a strict initialization sequence to prevent race conditions:
-1.  **Configuration:** Checks for `radiolocal_config.txt`. Creates default if missing.
-2.  **Logger:** Setup via `BasicLogger`.
-3.  **Library Scan:** Uses `LibraryScanner` to scan the defined root path and build an in-memory `Library` object persisted to SQLite (using relative paths).
-4.  **UI & Audio:** Initializes `TrayIconManager`, `JavaSoundAudioPlayer`, and TTS engines.
-5.  **Services:** Starts `RadioStationService`.
-6.  **Hotkeys:** Registers JNativeHook listeners if enabled.
-7.  **Blocking Main Thread:** Uses `Thread.currentThread().join()` to prevent thread termination while UI threads are waiting (e.g., Swing Events).
-
-### 2. Data Flow: Library & Playback
--   **Scan:** `LibraryScanner` reads files recursively using `Files.walkFileTree`. It attempts JAudioTagger first; if tags are missing, it parses the directory path structure to infer Artist/Album metadata.
--   **Persistence:** Data is stored in SQLite with relative paths (`root.relativize(path)`). This allows the user to change the "Root" folder later without corrupting data or re-scanning everything.
--   **Play:** `RadioStationService` coordinates the stream.
-    -   Prioritizes "Forced Tracks" (from hotkeys).
-    -   Uses a `BlockingQueue` (`LinkedBlockingQueue`) for explicit track requests (UI clicks).
-    -   Falls back to `PlaylistManager.next()` if no other queue exists.
-
-### 3. TTS & Announcements
--   **Engine Selection:** Configurable via `Config`. Options: `marytts` or `espeak`.
--   **Providers**: `AnnouncementEngine` selects which text to speak (Weather, News, Artist) based on weighted probability.
--   **Triggering:**
-    -   **Automatic:** When a track plays (`maybeGenerate`).
-    -   **Forced:** Via Tray Menu items ("Forza Meteo", "Forza Info Artista").
-
-### 4. Hotkeys (JNativeHook)
--   Implements `com.github.kwhat.jnativehook.GlobalScreen` for low-level key interception.
--   **Prefix Logic:** Uses ESC as a prefix to avoid conflict with system shortcuts (e.g., Ctrl+Alt+Del).
--   **Keys:** `UP/DOWN/RIGHT/LEFT/P/I/H/Q/W/A/N`.
-
----
-
-## Configuration Guide
-
-The configuration is stored in `radiolocal_config.txt`. The format is key-value based.
-
-### Example: Default Config Structure
+### Esempio Struttura
 ```ini
 [main]
-root = ./audioRoot
-enableSpeaker = false
-speakerType = marytts  # options: marytts, espeak
-enableHotKeys = true
-showBalloon = true
+root = ./audioLibreria
+startVolume = 50
+enableSpeaker = true
+splash = none
 
-[logger]
-level = NORMAL
+[speaker.marytts]
+voice = it_IT+marc
+output = audio/WAVE_FILE
 
-# TTS configuration sections...
+[jingle]
+enabled = true
+folder = ./jingles
+frequency = 1
 ```
 
-### Key Configuration Keys
--   `main.root`: Path to your music folder (relative to application start dir).
--   `main.startVolume`: Initial audio volume (0-100).
--   `speakerType`: Choose TTS engine (`marytts` requires local jar/server, `espeak` requires exe).
+## 2.3 Classi Chiave (API Principale)
 
----
+### `PlaylistManager`
+Classa centrale per la gestione della coda tracce. Gestisce il *shuffle continuo* e le trasizioni tra brani.
 
-## Usage & Running
+**Esempio Uso:**
+```java
+// Crea una nuova playlist da un elenco di Track
+PlaylistManager pm = new PlaylistManager(allTracks);
 
-### Prerequisites
-Ensure the following exist in your project directory or specified paths:
-1.  **ffmpeg**: `./res/ffmpeg/bin/ffmpeg.exe`
-2.  **yt-dlp**: `./res/yt-dlp.exe`
-3.  **(Optional) MaryTTS JAR**: Used if `speakerType` is `marytts`.
+// Recupera traccia attuale o successiva (triggera reshuffle se finito)
+Track nextTrack = pm.next(); 
+// O la precedente
+Track prevTrack = pm.previous();
 
-### Running the Application
-1.  Execute `RadioLocal.java`:
-    ```bash
-    javac -cp <your-cp> RadioLocal.java ...
-    java -cp <your-cp> RadioLocal
-    ```
-2.  The app will launch, display a system tray icon, and block main threads (prevents crash exit).
-3.  **Hotkeys** become active immediately upon startup.
+// Controlla quale brano è in riproduzione
+Track current = pm.current(); 
+```
 
-### Updating the Library
--   Click **"Seleziona cartella"** in the tray menu to change the `root` path. The library will be re-scanned if it detects a config change or missing DB file.
-
----
-
-## API Reference (Selected Methods)
+**Logica di `reshuffle()`**:
+-   Se l'indice corrente raggiunge il numero totale, riduce la lista alla sua dimensione originale e rimescola casualmente (`Collections.shuffle`).
+-   Questo assicura che ogni canzone abbia una certa probabilità di apparire a caso nell'elenco.
 
 ### `RadioStationService`
--   `void addRequestedTrack(Track track)`: Adds an explicit request (UI click).
--   `void nextTrack()`: Jumps to the next track in queue, ignoring current position.
--   `void previousTrack()`: Jumps back one step and sets as "Forced".
--   `void setLibraryRoot(Path rootPath)`: Reloads scanner and DB.
+È il "cervello" del sistema. Gestisce il ciclo di riproduzione principale, processando le richieste (user o forzate) e sincronizzando player e announcements.
+
+**Metodi Esponibili:**
+```java
+// Inserisce una traccia nella coda delle richieste da parte dell'utente
+public void addRequestedTrack(Track track);
+
+// Avvia il servizio (lancia il thread principale playLoop())
+public void start();
+
+// Controlli volume e stato player pubblico
+public void increaseVolume() throws CTException;
+public void decreaseVolume() throws CTException;
+public Track getCurrentTrack();
+public boolean isPlaying();
+
+// Gestione Comandi Globali / Hotkeys
+public void nextTrack();       // Skip immediato
+public void previousTrack();   // Forzazione precedente -> priority
+public void togglePause();     // Pause/Ripresa
+public void handleEsc();       // ESC+Q (Exit)
+```
+
+**Logica Interna (`playLoop`):**
+Il ciclo principale segue una priorizzazione precisa:
+1.  **Tracce Forzate**: Se un hotkey come `ESC` + Left viene premuto, la traccia diventa prioritaria e il sistema le dà priorità immediata sopra la coda.
+2.  **Richieste Utilizzatore**: Controlla `requestQueue`.
+3.  **Auto-Play**: Se non ci sono richieste, prende dal `PlaylistManager.next()`.
+
+Gestisce anche la sequenza logica:
+1.  Annuncio (se TTS abilitato e random).
+2.  SpeechBuilder (intro del brano).
+3.  Riproduzione Track (`JavaSoundAudioPlayer`).
+4.  Finale Jingle (se presente).
+
+## 2.4 Gestione Input e Player
 
 ### `JavaSoundAudioPlayer`
--   `void play(Track track)`: Starts playback using `SourceDataLine`.
--   `int getVolume()`: Returns volume 0-100 (mapped to FloatGain).
--   `void setVolume(int percent)`: Applies gain if line is active.
+Utilizza l'API Java Sound (`javax.sound.sampled`) per gestire flussi audio MP3/OGG/WAV.
+-   Supporta gestione del volume (`setVolume`, `getVolume`) tramite il mixer di sistema.
+-   Gestisce pause e riprese in modo thread-safe.
 
-### `LibraryScanner`
--   `Library scan(boolean forced)`: Rebuilds DB or loads from it.
--   Handles metadata inference via path structure: `Letter/Artist/Album/File.mp3`.
+### `SpeakerEngine` (TTS)
+Interfaccia astratta (`Interface SpeakerEngine`). Implementata via `MarySpeaker` o `EspeakSpeaker`.
+
+**Esempio Creazione:**
+```java
+// Inizializza con AudioPlayer e Config
+SpeakerEngine speaker = new MarySpeaker(player, config);
+
+// Esegui sintesi vocale (sincrono rispetto al thread)
+Future<?> result = speaker.speak("Benvenuti in RadioLocal.");
+result.get(); // Blocchi finché l'audio non è finito (o asincrono se implementazione diversa)
+```
+
+## 2.5 Announcements & Web Services
+
+RadioLocal utilizza un'architettura `AnnouncementProvider` astratto per estensibilità.
+
+**Interface:**
+```java
+public interface AnnouncementProvider {
+    Optional<String> getAnnouncement(Track currentTrack);
+}
+```
+
+### Implementazioni Disponibili
+1.  **ArtistInfoProvider**: Chiama l'API di Wikipedia per introdurre l'artista. (TTL cache).
+2.  **WeatherProvider**: Chiama OpenWeatherMap API.
+3.  **NewsProvider**: Chiama NewsAPI.org.
+
+**Uso nel servizio:**
+```java
+// Forza un annuncio (es. dalla console)
+Optional<String> text = announcementEngine.forceAnnouncement(ArtistInfoProvider.class, currentTrack);
+if (text.isPresent()) {
+    speaker.speak(text.get());
+}
+```
+
+## 2.6 System Tray & Hotkeys
+
+### `GlobalHotkeyManager`
+Gestisce i tasti globali tramite JNativeHook (`com.github.kwhat.jnativehook`).
+-   Supporto per combinazione prefissata `ESC + Tasto`.
+-   Gestione dello stato `escPressed` (volatile boolean) per gestire sequenze multiple.
+
+**Esempio Configurazione:**
+```java
+// Registrazione hook
+GlobalHotkeyManager key = new GlobalHotkeyManager(service, config);
+
+// Eventuale rimozione hook all exit
+Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+    key.shutdown();
+}));
+```
+
+### `SplashScreen` & UI
+-   Usa JavaFX (`Stage`, `Timeline`) per un'animazione iniziale.
+-   Supporto immagini dinamiche da cartella `/splash`.
+-   Timeout configurabile (default 4s).
+
+## 2.7 Gestione Libreria Locale
+
+**`LibraryScanner`**: Scansiona percorsi di directory, legge tag ID3 (`org.jaudiotagger`) e inferisce path se metadati mancanti.
+```java
+// Carica/scansiona libreria in memoria
+Library scanner = new LibraryScanner(rootPath);
+Library lib = scanner.scan(); // Se null DB esistente
+
+// Persistenza SQLite (località)
+scanner.persistLibrary(lib); 
+```
+
+## 2.8 Download YouTube (`YoutubeMp3Downloader`)
+
+Utilizza `yt-dlp` locale per scaricare MP3.
+**Requisiti:**
+-   File binario `ffmpeg.exe` e `yt-dlp.exe` nel `./res/`.
+-   Gestione errori process builder e controllo exit code.
+
+## 2.9 Tipi di Errore Comuni
+-   **CTException**: Generalmente da `commons.CTException`, usata per gestire config file e logica base.
+-   **IOException**: I/O del sistema di file o database.
+-   **InterruptedException**: Se il programma è interrotto dall'utente (ESCR+Q).
+
+---
+
+### Nota Avanzata: Personalizzazione TTS
+
+Per cambiare la voce di sintesi vocale:
+1.  Apri `radioLocal_config.txt`.
+2.  Trova la sezione `[marytts]` o `[espeak]`.
+3.  Modifica `voice = <nome_voce>`.
+
+### Tipi di Dati Importanti
+-   **Track**: Rappresenta un singolo brano con file, titolo, artista, album e durata.
+-   **Library**: Struttura a mappa (Artist -> Album -> Track) ottimizzata per ricerca rapida.
+-   **Config**: Usa `commons.Config` per gestire le proprietà applicative.
