@@ -11,7 +11,7 @@ public interface AudioPlayer {
 
     void pause();
 
-    void stop();                 // interrompe il brano corrente
+    void stop();
 
     void setVolume(int percent); // 0‑100
 

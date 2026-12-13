@@ -91,8 +91,7 @@ public class JavaSoundAudioPlayer implements AudioPlayer {
                     byte[] buffer = new byte[4096];
                     int bytesRead;
 
-                    while (!stopRequested.get()
-                            && (bytesRead = decodedStream.read(buffer, 0, buffer.length)) != -1) {
+                    while (!stopRequested.get() && (bytesRead = decodedStream.read(buffer, 0, buffer.length)) != -1) {
 
                         // Gestione pausa
                         while (paused.get() && !stopRequested.get()) {

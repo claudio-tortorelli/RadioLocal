@@ -1,9 +1,7 @@
 package claudiosoft.radiolocal.ui;
 
-import javafx.application.Application;
 import javafx.scene.web.WebView;
 import javafx.stage.Modality;
-import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
@@ -58,29 +56,5 @@ public class HelpDialog extends Dialog<Void> {
                 </body>
                 </html>
                 """;
-    }
-
-    // Esempio di avvio autonomo
-    public static class HelpDialogApp extends Application {
-
-        @Override
-        public void start(Stage stage) {
-            String helpContent = """
-                    # Benvenuto nell'Aiuto
-
-                    Questa è una guida in **Markdown**.
-
-                    - Supporta liste
-                    - Supporta *corsivo* e **grassetto**
-                    - Ideale per documentazione rapida.
-                    """;
-
-            HelpDialog help = new HelpDialog(stage, helpContent);
-            help.showAndWait();
-        }
-    }
-
-    public static void main(String[] args) {
-        Application.launch(HelpDialogApp.class, args);
     }
 }

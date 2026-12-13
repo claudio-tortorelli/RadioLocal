@@ -47,9 +47,6 @@ public class LibraryScanner {
         if (forced || !Files.exists(dbFile)) {
             LOG.info("Forced scan avviata – la libreria sarà ricostruita da zero");
 
-            // Inizializzazione file eccezioni
-            //setupExceptionsFile();
-
             Library lib = new Library();
             scanFileSystem(lib);
 
@@ -65,12 +62,6 @@ public class LibraryScanner {
             LOG.info("Caricamento libreria dal DB locale %s".formatted(dbFile));
             return loadFromDb();
         }
-    }
-
-    private void setupExceptionsFile() throws IOException {
-        File excFile = root.resolve("libraryScanExceptions.txt").toFile();
-        // Sovrascrive il file ad ogni forced scan
-        this.exceptionsWriter = new PrintWriter(new BufferedWriter(new FileWriter(excFile, false)));
     }
 
     private void scanFileSystem(Library lib) throws IOException {
@@ -143,9 +134,6 @@ public class LibraryScanner {
         artist = cleanMetadata(artist, "unknownArtist");
         album = cleanMetadata(album, "unknownAlbum");
 
-        // Log delle eccezioni se mancano informazioni
-        //logMetadataExceptions(curPath, artist, album, title);
-
         // --- STEP 4: Inserimento in Library ---
         Artist art = lib.getOrCreateArtist(artist);
 
@@ -170,26 +158,6 @@ public class LibraryScanner {
     private String getTagValue(org.jaudiotagger.tag.Tag tag, org.jaudiotagger.tag.FieldKey key) {
         String val = tag.getFirst(key);
         return (val == null) ? null : val.trim();
-    }
-    
-    private void logMetadataExceptions(Path path, String art, String alb, String tit) {
-        if (exceptionsWriter == null) {
-            return;
-        }
-
-        if (art.equals("unknownArtist") || alb.equals("unknownAlbum") || tit.equals("unknownTitle")) {
-            exceptionsWriter.println("File: " + root.relativize(path).toString());
-            if (art.equals("unknownArtist")) {
-                exceptionsWriter.println("  -> missing artist");
-            }
-            if (alb.equals("unknownAlbum")) {
-                exceptionsWriter.println("  -> missing album");
-            }
-            if (tit.equals("unknownTitle")) {
-                exceptionsWriter.println("  -> missing title");
-            }
-            exceptionsWriter.println();
-        }
     }
 
     private boolean hasAudioExtension(Path p) {
@@ -353,8 +321,7 @@ public class LibraryScanner {
                 }
             }
         }
-        LOG.info("Library caricata dal DB (path ripristinati): %d artisti, %d tracce"
-                .formatted(lib.getArtists().size(), lib.getAllTracks().size()));
+        LOG.info("Library caricata dal DB (path ripristinati): %d artisti, %d tracce".formatted(lib.getArtists().size(), lib.getAllTracks().size()));
         return lib;
     }
 

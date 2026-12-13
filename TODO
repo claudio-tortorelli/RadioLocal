@@ -2,7 +2,7 @@ todo
 -----------
 *speaker ollama utilizzo dei modelli ollama parlati
 
-**coda riproduzione su file log separato
+*coda riproduzione su file log separato
 
 **rolling log
 
@@ -10,25 +10,19 @@ todo
 
 *pubblicità simulate
 
-**ripristina richieste alla radio
-
 *pianificazione palinsesto, con orario calcolato per le trasmissioni
 
 **visualizzazione palinsesto
 
-*salvare il path assoluto del brano sul log
-
-**se in fase di play mancano informazioni, andare a integrarle da web durante la play 
+**se in fase di play mancano informazioni, andare a integrarle da web durante la play (se disponibile internet)
 
 **aggiungere/rimuovere brano corrente come preferito oppure fornire voto 1-10 
 
 *definizione priorità sulla lista brani 
 
-*play lista virtuale preferiti
+*play list virtuale preferiti
 
 *richiamare previsioni tempo o news in modo forzato
-
-***gestione dei jingle con un jingle provider
 
 *interfaccia web per lo stream
 
@@ -36,35 +30,29 @@ todo
 
 *meteo con provider su parsing arezzo meteo
 
-*skip per annuncio se certi brani sono incompleti
-
 **editor di classificazione delle canzoni a db
 
 **non dovrebbe eseguire solo le canzoni sequenzialmente shuffled, o meglio, ogni tot dovrebbe eseguire un nuovo shuffle
 
-**play per artista
+***play sui risultati di ricerca
 
-**printare sul log, console e baloon anche la durata brano
+***durata brano in formato minuti : secondi
 
 *Annunci testuali, supporto push e lettura programmata per orario o dopo tot canzoni
-
-**Rebuild forzato library corrente
-
-*Gestione del genere musicale o della raccolta
 
 **Definizione del pattern delle cartelle custom da conf e non solo fisso - possibilità di definire un override sul path template con un file apposito e sintassi, dentro la cartella root
 
 **Aggiungere About con link a versioni pubblicate su repo github
 
-**Trovare il modo di rendere autoconsistente assistente vocale se su chiavetta 
+**Trovare il modo di rendere autoconsistente assistente vocale se su chiavetta
 
-**startup da linux
+**Valutazione alternativa vocale https://github.com/hcoles/voices
 
-**Config in CTUtils deve consentire anche il set dei valori
+**rifinire startup da linux
+
+**Config in CTUtils deve consentire anche il set dei valori e completare con il cast automatico ai vari tipi
 
 *Info su brano in dialogo specializzato e non su popup. Includere durata e path completo oltre alle info
-
-*Nome personalizzato alla radio
 
 *Dialogo che mostra la playlist corrente con i brani passati e futuri in programmazione e accanto durate quando sono programmate
 
