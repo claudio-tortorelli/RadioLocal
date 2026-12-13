@@ -29,7 +29,6 @@ import claudiosoft.radiolocal.ui.LinkInputDialog;
 import claudiosoft.radiolocal.ui.SplashScreen;
 import claudiosoft.radiolocal.ui.TrackSearchDialog;
 import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
-import java.awt.Frame;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -368,9 +367,16 @@ public class RadioLocal {
                         if (link.isEmpty()) {
                             return;
                         }
-                        new File("downloads").mkdir();
+
+                        String downloadFolder = "Downloads";
+                        try {
+                            downloadFolder = "%s/Downloads".formatted(config.get("main", "root"));
+                        } catch (CTException ex) {
+                            logger.error(ex.getMessage(), ex);
+                        }
+                        new File(downloadFolder).mkdir();
                         logger.info("starting download " + link);
-                        YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of("downloads"));
+                        YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of(downloadFolder));
                         downloader.downloadMp3(link);
                         logger.info("download finished");
                         JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
