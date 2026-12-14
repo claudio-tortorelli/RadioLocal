@@ -540,7 +540,7 @@ public class RadioLocal {
      */
     private static void writeDefaultConfig() throws FileNotFoundException {
         String basicConf = """
-                        ##### File di configurazione di RadioLocal - 1.1.1
+                        ##### File di configurazione di RadioLocal - 1.2.1
 
                         # -------------------------------------------------
                         #  Main
@@ -554,6 +554,7 @@ public class RadioLocal {
                         enableHotKeys = true
                         showBalloon = true
                         splash = all
+                        radioName = RadioLocal
  
                         # -------------------------------------------------
                         #  Logger
