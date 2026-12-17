@@ -40,6 +40,16 @@ public final class Track {
         return durationSec;
     }
 
+    public String getDurationMMSS() {
+        if (durationSec < 0) {
+            throw new IllegalArgumentException("Il numero di secondi deve essere maggiore o uguale a 0");
+        }
+
+        int minutes = durationSec / 60;
+        int seconds = durationSec % 60;
+        return String.format("%02d:%02d", minutes, seconds);
+    }
+
     @Override
     public String toString() {
         return String.format("%s – %s (%s)", artist, title, album);

@@ -17,12 +17,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import javafx.beans.binding.Bindings;
 
-public class TrackSearchDialog extends Dialog<Track> {
+// Cambiato il tipo di ritorno da Track a List<Track>
+public class TrackSearchDialog extends Dialog<List<Track>> {
 
-    /**
-     * Risultato di una track: indica con quali campi ha fatto match.
-     */
     public record SearchResult(Track track, boolean albumMatch, boolean artistMatch, boolean titleMatch) {}
 
     private static final String SYMBOL_ALBUM = "💿";
@@ -39,8 +39,8 @@ public class TrackSearchDialog extends Dialog<Track> {
     public TrackSearchDialog(List<Track> library) {
         this.library = List.copyOf(library);
 
-        setTitle("Cerca traccia");
-        setHeaderText(null);
+        setTitle("Cerca tracce");
+        setHeaderText("Seleziona una o più tracce");
         getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
 
         searchField.setPromptText("Artista, album o titolo...");
@@ -61,14 +61,19 @@ public class TrackSearchDialog extends Dialog<Track> {
         getDialogPane().setContent(root);
 
         Button okButton = (Button) getDialogPane().lookupButton(ButtonType.OK);
-        okButton.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
+        // Il pulsante OK è disabilitato se non c'è almeno un elemento selezionato
+
+        okButton.disableProperty().bind(Bindings.isEmpty(table.getSelectionModel().getSelectedItems()));
 
         setResultConverter(buttonType -> {
             if (buttonType != ButtonType.OK) {
                 return null;
             }
-            SearchResult selected = table.getSelectionModel().getSelectedItem();
-            return selected == null ? null : selected.track();
+            // Ritorna la lista di Track estratta dai SearchResult selezionati
+            return table.getSelectionModel().getSelectedItems()
+                    .stream()
+                    .map(SearchResult::track)
+                    .collect(Collectors.toList());
         });
 
         debounce.setOnFinished(e -> startSearch(searchField.getText()));
@@ -78,6 +83,9 @@ public class TrackSearchDialog extends Dialog<Track> {
     }
 
     private void buildTable() {
+        // Abilita la selezione multipla
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+
         TableColumn<SearchResult, String> colAlbum
                 = symbolColumn("Album", SYMBOL_ALBUM, SearchResult::albumMatch);
         TableColumn<SearchResult, String> colArtist
@@ -95,10 +103,8 @@ public class TrackSearchDialog extends Dialog<Track> {
         table.setRowFactory(tv -> {
             TableRow<SearchResult> row = new TableRow<>();
             row.setOnMouseClicked(e -> {
-                if (e.getClickCount() == 2 && !row.isEmpty()) {
-                    table.getSelectionModel().select(row.getItem());
-                    ((Button) getDialogPane().lookupButton(ButtonType.OK)).fire();
-                }
+                // Rimosso il double-click per confermare, poiché in multiselection
+                // l'utente solitamente seleziona più elementi prima di premere OK.
             });
             return row;
         });

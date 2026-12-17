@@ -55,6 +55,7 @@ public class GlobalHotkeyManager implements NativeKeyListener {
         LOG.info("  ESC + Left   -> brano precedente");
         LOG.info("  ESC + P   -> pausa / riprendi");
         LOG.info("  ESC + I   -> informazioni / stato corrente");
+//        LOG.info("  ESC + R   -> apre pannello di richiesta");
         //TODO restore
 //        LOG.info("  ESC + W   -> forza meteo");
 //        LOG.info("  ESC + A   -> forza info artista");

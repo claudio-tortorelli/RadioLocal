@@ -20,6 +20,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -67,7 +68,23 @@ public class RadioStationService {
     /**
      * Inserisce la traccia nella coda delle richieste.
      */
+    public void addRequestedTrack(List<Track> tracks) {
+        for (Track track : tracks) {
+            addRequestedTrack(track, false);
+        }
+        LOG.info("Tracce richieste aggiunte in coda");
+        try {
+            showBalloon("Tracce richieste aggiunte in coda", "");
+        } catch (CTException ex) {
+
+        }
+    }
+
     public void addRequestedTrack(Track track) {
+        addRequestedTrack(track, true);
+    }
+
+    private void addRequestedTrack(Track track, boolean verbose) {
         if (track != null) {
             requestQueue.offer(track);
             LOG.info("Traccia richiesta aggiunta in coda: " + track);
@@ -120,7 +137,7 @@ public class RadioStationService {
 
                 LOG.info("-- RIPRODOTTO: %s | %s (%s)".formatted(track.getArtist(), track.getTitle(), track.getAlbum()));
                 try {
-                    LOG.info("   durata: %s sec | %s".formatted(track.getDurationSec(), track.getFile().getCanonicalPath()));
+                    LOG.info("   durata: %s | %s".formatted(track.getDurationMMSS(), track.getFile().getCanonicalPath()));
                 } catch (IOException ex) {
 
                 }

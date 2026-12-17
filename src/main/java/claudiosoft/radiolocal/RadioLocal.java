@@ -531,7 +531,7 @@ public class RadioLocal {
         });
     }
 
-    private static void onTrackSelected(Track track) {
+    private static void onTrackSelected(List<Track> track) {
         service.addRequestedTrack(track);
     }
 
