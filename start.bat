@@ -30,10 +30,6 @@ rem ###############################
 
 cd %myPath%
 
-if not exist %tmpFolder%\ (
-	mkdir %tmpFolder%
-)
-
 echo starting %jarName%
 
 echo check local jvm...
@@ -41,9 +37,13 @@ if not exist %jreFolder%\ (
   echo JRE %jre% not found into %jreFolder%
   goto setup_jre
 )
-goto unzip_deps
+goto startup
 
 :setup_jre
+if not exist %tmpFolder%\ (
+	mkdir %tmpFolder%
+)	
+
 if not exist %tmpFolder%\%jreZip% (
 	echo download jre from %jreLink% 	
 	powershell -Command "Invoke-WebRequest %jreLink% -OutFile %tmpFolder%/%jreZip%"
@@ -52,11 +52,15 @@ if not exist %tmpFolder%\%jreZip% (
 if exist %tmpFolder%\%jreZip% (
 	echo extracting jre
 	powershell -Command "Expand-Archive -Force %tmpFolder%\%jreZip% %jreFolder%"
+	
+	echo removing temporary files
+	del %tmpFolder%\%jreZip%
 )
 
-echo removing temporary files
-del %tmpFolder%\%jreZip%
-
+if exist %tmpFolder% (
+	echo removing temporary folder
+	rmdir %tmpFolder%
+)
 %java% -version
 
 :unzip_deps
@@ -68,11 +72,6 @@ rem	move %tmpFolder%\%depsFolderName% %depsFolder%
 rem )
 
 :startup
-if exist %tmpFolder% (
-	echo removing temporary folder
-	rmdir %tmpFolder%
-)
-
 %java% -jar %jarPath% %*
 
 pause

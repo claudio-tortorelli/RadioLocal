@@ -162,7 +162,7 @@ public class LibraryScanner {
 
     private boolean hasAudioExtension(Path p) {
         String s = p.getFileName().toString().toLowerCase();
-        return s.endsWith(".mp3") || s.endsWith(".ogg") || s.endsWith(".wav");
+        return s.endsWith(".mp3") || s.endsWith(".ogg") || s.endsWith(".wav") || s.endsWith(".flac");
     }
 
     /* ---------------------------------------------------------------

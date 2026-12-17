@@ -32,7 +32,7 @@ public class JingleEngine {
         jingleCount = 0;
         frequency = config.getInt("jingle", "frequency", "1");
         random = config.get("jingle", "random", "true").equalsIgnoreCase("true");
-        jingleTracks = new ArrayList<File>();
+        jingleTracks = new ArrayList<>();
 
         String jFolder = config.get("jingle", "folder", "./jingle");
         claudiosoft.utils.BasicUtils.listFilesForFolder(new File(jFolder), jingleTracks);
