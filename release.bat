@@ -57,6 +57,12 @@ if exist "res\" (
     if errorlevel 8 goto :copy_error
 )
 
+echo copia i sample
+if exist "res\sample" (
+    robocopy "res\sample" "%TARGET%\audioRoot\sample" "*.*" /S
+    if errorlevel 8 goto :copy_error
+)
+
 echo copia gli splash screen
 if exist "splash\" (
     robocopy "splash" "%TARGET%\splash" "*.jpg" /S
@@ -68,7 +74,7 @@ if exist "splash\" (
 
 echo copia i jingle
 if exist "jingle\" (
-    robocopy "splash" "%TARGET%\jingle" "*.*" /S
+    robocopy "jingle" "%TARGET%\jingle" "*.*" /S
     if errorlevel 8 goto :copy_error
 )
 
