@@ -55,3 +55,5 @@ todo
 ***Verifica eccezioni con audioRoot vuota, appena scompattato
 
 *I brani richiesti oltre ad essere riprodotti dovrebbero essere inseriti nella coda playlist in modo da poterli rieseguire tornando indietro
+
+***Se la audio root è vuota, far parlare e dire che vanno aggiunti file audio
