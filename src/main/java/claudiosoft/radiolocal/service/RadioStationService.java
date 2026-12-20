@@ -125,6 +125,15 @@ public class RadioStationService {
                     }
                 }
 
+                if (track == null) {
+                    try {
+                        showBalloon("Attenzione!", "Nessuna traccia audio presente nella cartella predefinita");
+                    } catch (CTException ex) {
+                        LOG.error(ex.getMessage(), ex);
+                    }
+                    return;
+                }
+
                 /* -------------------------------------------------
                  * Aggiornamento UI della System‑Tray
                  * ------------------------------------------------- */
@@ -132,7 +141,7 @@ public class RadioStationService {
                 try {
                     showBalloon(track);
                 } catch (CTException ex) {
-
+                    LOG.error(ex.getMessage(), ex);
                 }
 
                 LOG.info("-- RIPRODOTTO: %s | %s (%s)".formatted(track.getArtist(), track.getTitle(), track.getAlbum()));
@@ -240,6 +249,10 @@ public class RadioStationService {
 
     public void previousTrack() {
         Track prev = playlist.previous();
+        if (prev == null) {
+            LOG.info("previous track is not present");
+            return;
+        }
         forcedTrack.set(prev);
         player.stop();
         LOG.info("previous track");
