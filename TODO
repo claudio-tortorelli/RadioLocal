@@ -32,8 +32,6 @@ todo
 
 **editor di classificazione delle canzoni a db
 
-**non dovrebbe eseguire solo le canzoni sequenzialmente shuffled, o meglio, ogni tot dovrebbe eseguire un nuovo shuffle
-
 *Annunci testuali, supporto push e lettura programmata per orario o dopo tot canzoni
 
 **Definizione del pattern delle cartelle custom da conf e non solo fisso - possibilità di definire un override sul path template con un file apposito e sintassi, dentro la cartella root
@@ -52,8 +50,4 @@ todo
 
 *Dialogo che mostra la playlist corrente con i brani passati e futuri in programmazione e accanto durate quando sono programmate
 
-***Verifica eccezioni con audioRoot vuota, appena scompattato
-
 *I brani richiesti oltre ad essere riprodotti dovrebbero essere inseriti nella coda playlist in modo da poterli rieseguire tornando indietro
-
-***Se la audio root è vuota, far parlare e dire che vanno aggiunti file audio
