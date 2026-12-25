@@ -116,6 +116,23 @@ Con `[weather] enabled = true` e una chiave [OpenWeatherMap](https://openweather
 
 La voce viene attivata anche con `enableSpeaker = false`; in quel caso i brani non vengono presentati.
 
+## Voce Piper
+
+Con `speakerType = piper` la voce è generata da [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) con la voce italiana Paola: una rete neurale eseguita in locale, su CPU, senza rete e senza programmi installati.
+
+La voce (circa 80 MB, non in git) va in `tts/vits-piper-it_IT-paola-medium`, scaricata da [tts-models](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-it_IT-paola-medium.tar.bz2) ed estratta in `tts/`. `release.bat` la include nel pacchetto. Le librerie (Windows e Linux x64) sono in `localDeps` e finiscono nel JAR.
+
+Il codice di eSpeak NG usato per la pronuncia è GPL-3.0: tenerne conto, insieme alla licenza della voce, se si distribuisce il pacchetto.
+
+## Uso da chiavetta USB
+
+1. Creare il pacchetto con `release.bat` ed estrarlo sulla chiavetta.
+2. Copiare in `res` `yt-dlp.exe` e `ffmpeg` (servono solo per i download).
+3. Avviare `start.bat` una volta con la connessione, per scaricare il JRE in `jre`; in alternativa copiare la cartella `jre` già scaricata.
+4. Mettere la musica in `audioRoot`. In `radiolocal_config.txt` usare percorsi relativi (`root = ./audioRoot`), perché la lettera dell'unità cambia da un PC all'altro.
+
+Per la voce usare `piper` o `marytts`, non `espeak`, che richiede un programma installato.
+
 ## Sviluppo
 
 Java 21 e Maven.

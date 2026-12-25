@@ -17,6 +17,7 @@ import claudiosoft.radiolocal.scanner.SchemaResolver;
 import claudiosoft.radiolocal.service.RadioStationService;
 import claudiosoft.radiolocal.speaker.EspeakSpeaker;
 import claudiosoft.radiolocal.speaker.MarySpeaker;
+import claudiosoft.radiolocal.speaker.PiperSpeaker;
 import claudiosoft.radiolocal.speaker.SpeakerEngine;
 import claudiosoft.radiolocal.speaker.announcement.AnnouncementEngine;
 import claudiosoft.radiolocal.speaker.announcement.AnnouncementProvider;
@@ -178,7 +179,7 @@ public class RadioLocal {
         trayManager = new TrayIconManager();
         player = new JavaSoundAudioPlayer();
 
-        // 4. Speaker TTS (MaryTTS o eSpeak). Serve per presentare i brani
+        // 4. Speaker TTS (MaryTTS, eSpeak o Piper). Serve per presentare i brani
         // (enableSpeaker) e per il meteo, che usano un player separato
         boolean enableSpeaker = config.get("main", "enableSpeaker", "true").equalsIgnoreCase("true");
         boolean enableWeather = config.get("weather", "enabled", "true").equalsIgnoreCase("true");
@@ -190,10 +191,14 @@ public class RadioLocal {
                     speaker = new MarySpeaker(speechPlayer, config);
                 } else if (speakerType.equalsIgnoreCase("espeak")) {
                     speaker = new EspeakSpeaker(speechPlayer, config);
+                } else if (speakerType.equalsIgnoreCase("piper")) {
+                    speaker = new PiperSpeaker(speechPlayer, config);
+                } else {
+                    logger.warn("speakerType sconosciuto: " + speakerType);
                 }
-            } catch (Exception ex) {
+            } catch (Exception | LinkageError ex) {
                 // la radio funziona anche senza voce
-                logger.error("Sintesi vocale non disponibile", ex);
+                logger.error("Sintesi vocale non disponibile: " + ex);
             }
         }
 
@@ -663,6 +668,7 @@ public class RadioLocal {
                         startVolume = 50
                         volumeStep = 5
                         enableSpeaker = false
+                        # marytts, espeak oppure piper (voce più naturale)
                         speakerType = marytts
                         enableHotKeys = true
                         showBalloon = true
@@ -700,6 +706,15 @@ public class RadioLocal {
                         speed = 130
 
                         # -------------------------------------------------
+                        #  TTS - Piper (speakerType = piper)
+                        # -------------------------------------------------
+                        [piper]
+                        # cartella della voce, relativa a quella dell'applicazione
+                        model = ./tts/vits-piper-it_IT-paola-medium
+                        # velocità: 1.0 normale, ammesso da 0.5 a 2.0
+                        speed = 1.0
+                        threads = 2
+
                         #  TTS –  MaryTTS
                         # -------------------------------------------------
                         [marytts]

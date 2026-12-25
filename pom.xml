@@ -12,6 +12,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <timestamp>${maven.build.timestamp}</timestamp>
         <javafx.version>21</javafx.version>
+        <sherpa.version>1.13.4</sherpa.version>
     </properties>    
     <repositories>
         <!-- Maven Central – la maggior parte delle dipendenze è qui -->
@@ -148,6 +149,23 @@
             <groupId>org.jflac</groupId>
             <artifactId>jflac-codec</artifactId>
             <version>1.5.2</version>
+        </dependency>
+
+        <!-- voce Piper (sherpa-onnx), dal repository locale: API Java e librerie native -->
+        <dependency>
+            <groupId>com.k2fsa.sherpa.onnx</groupId>
+            <artifactId>sherpa-onnx</artifactId>
+            <version>${sherpa.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.k2fsa.sherpa.onnx</groupId>
+            <artifactId>sherpa-onnx-native-win-x64</artifactId>
+            <version>${sherpa.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.k2fsa.sherpa.onnx</groupId>
+            <artifactId>sherpa-onnx-native-linux-x64</artifactId>
+            <version>${sherpa.version}</version>
         </dependency>
 
         <dependency>

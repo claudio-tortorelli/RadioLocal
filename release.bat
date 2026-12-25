@@ -32,6 +32,7 @@ mkdir "%TARGET%/res"
 mkdir "%TARGET%/jre"
 mkdir "%TARGET%/splash"
 mkdir "%TARGET%/jingle"
+mkdir "%TARGET%/tts"
 
 echo Copia i file locali in dist.
 
@@ -80,6 +81,14 @@ echo copia i jingle
 if exist "jingle\" (
     robocopy "jingle" "%TARGET%\jingle" "*.*" /S
     if errorlevel 8 goto :copy_error
+)
+
+echo copia la voce Piper
+if exist "tts\" (
+    robocopy "tts" "%TARGET%\tts" "*.*" /E
+    if errorlevel 8 goto :copy_error
+) else (
+    echo Attenzione: cartella tts assente, il pacchetto non avra' la voce Piper.
 )
 
 echo crea l'archivio zip
