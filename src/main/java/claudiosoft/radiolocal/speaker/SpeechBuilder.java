@@ -42,7 +42,7 @@ public class SpeechBuilder {
         }
 
         if (track.isUnknown()) {
-            return templatesUnknown[new Random().nextInt(templatesFull.length)];
+            return templatesUnknown[new Random().nextInt(templatesUnknown.length)];
         }
 
         String speech = templatesFull[new Random().nextInt(templatesFull.length)].formatted(track.getArtist(), track.getTitle());

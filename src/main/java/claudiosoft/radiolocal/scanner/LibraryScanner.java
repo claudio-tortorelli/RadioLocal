@@ -173,7 +173,24 @@ public class LibraryScanner {
             stmt.execute("PRAGMA foreign_keys = ON;");
             stmt.execute("CREATE TABLE IF NOT EXISTS artist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE);");
             stmt.execute("CREATE TABLE IF NOT EXISTS album (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, artist_id INTEGER NOT NULL, UNIQUE(name, artist_id), FOREIGN KEY(artist_id) REFERENCES artist(id) ON DELETE CASCADE);");
-            stmt.execute("CREATE TABLE IF NOT EXISTS track (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, title TEXT, duration INTEGER, album_id INTEGER NOT NULL, FOREIGN KEY(album_id) REFERENCES album(id) ON DELETE CASCADE);");
+            stmt.execute("CREATE TABLE IF NOT EXISTS track (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, title TEXT, duration INTEGER, album_id INTEGER NOT NULL, is_unknown INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(album_id) REFERENCES album(id) ON DELETE CASCADE);");
+        }
+        addUnknownColumnIfMissing(conn);
+    }
+
+    /**
+     * I DB creati dalle versioni precedenti non hanno la colonna is_unknown.
+     */
+    private void addUnknownColumnIfMissing(Connection conn) throws SQLException {
+        try (Statement stmt = conn.createStatement()) {
+            try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(track)")) {
+                while (rs.next()) {
+                    if ("is_unknown".equalsIgnoreCase(rs.getString("name"))) {
+                        return;
+                    }
+                }
+            }
+            stmt.execute("ALTER TABLE track ADD COLUMN is_unknown INTEGER NOT NULL DEFAULT 0");
         }
     }
 
@@ -181,6 +198,7 @@ public class LibraryScanner {
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.toString())) {
             conn.setAutoCommit(false);
             initialiseDb(conn);
+            clearTables(conn);
 
             Map<String, Long> artistIdMap = new HashMap<>();
 
@@ -228,7 +246,7 @@ public class LibraryScanner {
             }
 
             // 3) Tracce (SALVATAGGIO PATH RELATIVO)
-            String insertTrackSql = "INSERT INTO track(path, title, duration, album_id) VALUES(?,?,?,?)";
+            String insertTrackSql = "INSERT INTO track(path, title, duration, album_id, is_unknown) VALUES(?,?,?,?,?)";
             try (PreparedStatement insertTrack = conn.prepareStatement(insertTrackSql)) {
                 for (Artist artist : lib.getArtists()) {
                     Long aId = artistIdMap.get(artist.getName());
@@ -236,11 +254,14 @@ public class LibraryScanner {
                         Long alId = albumIdMap.get(aId + "|" + album.getName());
                         for (Track track : album.getTracks()) {
                             // Calcolo path relativo alla root
-                            String relPath = root.relativize(track.getFile().toPath()).toString();
+                            // separatore '/' per poter usare lo stesso DB su Windows e Linux
+                            String relPath = root.relativize(track.getFile().toPath()).toString()
+                                    .replace(File.separatorChar, '/');
                             insertTrack.setString(1, relPath);
                             insertTrack.setString(2, track.getTitle());
                             insertTrack.setInt(3, track.getDurationSec());
                             insertTrack.setLong(4, alId);
+                            insertTrack.setInt(5, track.isUnknown() ? 1 : 0);
                             insertTrack.addBatch();
                         }
                     }
@@ -249,6 +270,18 @@ public class LibraryScanner {
             }
             conn.commit();
             LOG.info("Library salvata su SQLite (path relativi): %s".formatted(dbFile));
+        }
+    }
+
+    /**
+     * Svuota le tabelle prima di riscrivere la libreria. Fa parte della stessa
+     * transazione degli inserimenti: in caso di errore il DB resta invariato.
+     */
+    private void clearTables(Connection conn) throws SQLException {
+        try (Statement stmt = conn.createStatement()) {
+            stmt.executeUpdate("DELETE FROM track");
+            stmt.executeUpdate("DELETE FROM album");
+            stmt.executeUpdate("DELETE FROM artist");
         }
     }
 
@@ -305,17 +338,19 @@ public class LibraryScanner {
                 }
             }
 
-            try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery("SELECT path, title, duration, album_id FROM track")) {
+            try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery("SELECT path, title, duration, album_id, is_unknown FROM track")) {
                 while (rs.next()) {
                     String relPath = rs.getString("path");
                     // RICOSTRUZIONE PATH ASSOLUTO
-                    File file = root.resolve(relPath).toFile();
+                    // i DB scritti su Windows da versioni precedenti usano '\\'
+                    File file = root.resolve(relPath.replace('\\', '/')).toFile();
                     String title = rs.getString("title");
                     int duration = rs.getInt("duration");
                     Album album = albumById.get(rs.getLong("album_id"));
 
                     if (album != null) {
                         Track track = new Track(file, title, album.getArtist().getName(), album.getName(), duration);
+                        track.setUnknown(rs.getInt("is_unknown") != 0);
                         album.addTrack(track);
                     }
                 }
@@ -330,7 +365,7 @@ public class LibraryScanner {
             return defaultVal;
         }
         // Rimuove caratteri speciali, punteggiatura e parentesi all'inizio e alla fine
-        val = val.trim().replaceAll("^[^a-zA-Z0-9\\s]+|[^a-zA-Z0-9\\s]+$", "");
+        val = val.trim().replaceAll("^[^\\p{L}\\p{M}\\p{N}\\s]+|[^\\p{L}\\p{M}\\p{N}\\s]+$", "");
         val = val.replace("(", "");
         val = val.replace("[", "");
         val = val.replace(")", "");

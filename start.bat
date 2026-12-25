@@ -10,17 +10,17 @@ set jreRepo=https://cdn.azul.com/zulu/bin/
 set jre=zulu21.28.85-ca-fx-jre21.0.0-win_x64
 
 rem ############################### CONFIG
-set myPath=%~dp0
-set distFolder=%myPath%dist
-set tmpFolder=%myPath%temp
+set "myPath=%~dp0"
+set "distFolder=%myPath%dist"
+set "tmpFolder=%myPath%temp"
 
-set jarPath=%distFolder%/%jarName%
+set "jarPath=%distFolder%\%jarName%"
 
 rem ### JRE
 set jreZip=%jre%.zip
 set jreFolderName=jre
-set jreFolder=%myPath%%jreFolderName%
-set java=%jreFolder%\%jre%\bin\java.exe
+set "jreFolder=%myPath%%jreFolderName%"
+set "java=%jreFolder%\%jre%\bin\java.exe"
 set jreLink=%jreRepo%%jreZip%
 
 rem ### Deps
@@ -28,40 +28,40 @@ rem set depsZipped=%distFolder%\%depsZipName%
 rem set depsFolder=%distFolder%\%depsFolderName%
 rem ############################### 
 
-cd %myPath%
+cd /d "%myPath%"
 
 echo starting %jarName%
 
 echo check local jvm...
-if not exist %jreFolder%\ (
-  echo JRE %jre% not found into %jreFolder%
+if not exist "%java%" (
+  echo JRE %jre% not found into "%jreFolder%"
   goto setup_jre
 )
 goto startup
 
 :setup_jre
-if not exist %tmpFolder%\ (
-	mkdir %tmpFolder%
+if not exist "%tmpFolder%\" (
+	mkdir "%tmpFolder%"
 )	
 
-if not exist %tmpFolder%\%jreZip% (
+if not exist "%tmpFolder%\%jreZip%" (
 	echo download jre from %jreLink% 	
-	powershell -Command "Invoke-WebRequest %jreLink% -OutFile %tmpFolder%/%jreZip%"
+	powershell -Command "Invoke-WebRequest $env:jreLink -OutFile (Join-Path $env:tmpFolder $env:jreZip)"
 )
 
-if exist %tmpFolder%\%jreZip% (
+if exist "%tmpFolder%\%jreZip%" (
 	echo extracting jre
-	powershell -Command "Expand-Archive -Force %tmpFolder%\%jreZip% %jreFolder%"
+	powershell -Command "Expand-Archive -Force -LiteralPath (Join-Path $env:tmpFolder $env:jreZip) -DestinationPath $env:jreFolder"
 	
 	echo removing temporary files
-	del %tmpFolder%\%jreZip%
+	del "%tmpFolder%\%jreZip%"
 )
 
-if exist %tmpFolder% (
+if exist "%tmpFolder%" (
 	echo removing temporary folder
-	rmdir %tmpFolder%
+	rmdir "%tmpFolder%"
 )
-%java% -version
+"%java%" -version
 
 :unzip_deps
 rem echo check dependencies...
@@ -72,6 +72,6 @@ rem	move %tmpFolder%\%depsFolderName% %depsFolder%
 rem )
 
 :startup
-%java% -jar %jarPath% %*
+"%java%" -jar "%jarPath%" %*
 
 pause

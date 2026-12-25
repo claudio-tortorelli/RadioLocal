@@ -6,7 +6,7 @@ echo RadioLocal Packager
 rem Usa il primo parametro come versione; se manca, usa quella predefinita.
 set "TARGET=release/RadioLocal"
 set "VERSION=%~1"
-if not defined VERSION set "VERSION=1.2.2"
+if not defined VERSION set "VERSION=1.3.0"
 
 echo versione pacchettizzata %VERSION%
 
@@ -37,6 +37,10 @@ echo Copia i file locali in dist.
 
 echo start.bat
 copy /y "start.bat" "%TARGET%"
+if errorlevel 1 goto :copy_error
+
+echo start.sh
+copy /y "start.sh" "%TARGET%"
 if errorlevel 1 goto :copy_error
 
 echo main jar

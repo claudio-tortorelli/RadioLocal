@@ -51,3 +51,10 @@ todo
 *Dialogo che mostra la playlist corrente con i brani passati e futuri in programmazione e accanto durate quando sono programmate
 
 *I brani richiesti oltre ad essere riprodotti dovrebbero essere inseriti nella coda playlist in modo da poterli rieseguire tornando indietro
+
+**Rotazione log
+
+- rotazione log
+- meteo
+- review sistema di scansione ed estrazione dati sui brani
+- interfaccia web > stream

@@ -20,8 +20,8 @@ public final class YoutubeMp3Downloader {
 
     public YoutubeMp3Downloader(Path outDir) throws IOException {
         this.outDir = Files.createDirectories(outDir);
-        this.ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
-        this.yt = new File("./res/yt-dlp.exe");
+        this.ffmpeg = ExternalTools.ffmpeg();
+        this.yt = ExternalTools.ytDlp();
         if (!this.yt.exists() || !this.ffmpeg.exists()) {
             throw new IOException("missing required dependencies!");
         }

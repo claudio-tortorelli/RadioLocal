@@ -35,11 +35,11 @@ public class RadioStationService {
     private static final BasicLogger LOG = RadioLocal.logger;
 
     private final Config config;
-    private PlaylistManager playlist;
+    private volatile PlaylistManager playlist;      // sostituita dal thread di scansione
     private final AudioPlayer player;
     private final SpeakerEngine speaker;
     private final TrayIconManager tray;
-    private LibraryScanner libraryScanner;
+    private volatile LibraryScanner libraryScanner;
     private final BlockingQueue<Track> requestQueue = new LinkedBlockingQueue<>();
     private final AnnouncementEngine announcementEngine;
     private final JingleEngine jingleEngine;
@@ -104,89 +104,94 @@ public class RadioStationService {
     private void playLoop() {
         try {
             while (!Thread.currentThread().isInterrupted()) {
-
-                /* -------------------------------------------------
-                 * 1) Brano forzato (hot‑key “prev”) → priorità più alta
-                 * ------------------------------------------------- */
-                Track forced = forcedTrack.getAndSet(null);
-                Track track;
-                if (forced != null) {
-                    track = forced;
-                } else {
+                try {
                     /* -------------------------------------------------
-                     * 2) Brano dalla coda di richieste (se presente)
+                     * 1) Brano forzato (hot‑key “prev”) → priorità più alta
                      * ------------------------------------------------- */
-                    track = requestQueue.poll();
-                    if (track == null) {
+                    Track forced = forcedTrack.getAndSet(null);
+                    Track track;
+                    if (forced != null) {
+                        track = forced;
+                    } else {
                         /* -------------------------------------------------
-                         * 3) Normal playback (shuffle)
+                         * 2) Brano dalla coda di richieste (se presente)
                          * ------------------------------------------------- */
-                        track = playlist.next();
+                        track = requestQueue.poll();
+                        if (track == null) {
+                            /* -------------------------------------------------
+                             * 3) Normal playback (shuffle)
+                             * ------------------------------------------------- */
+                            track = playlist.next();
+                        }
                     }
-                }
 
-                if (track == null) {
+                    if (track == null) {
+                        try {
+                            showBalloon("Attenzione!", "Nessuna traccia audio presente nella cartella predefinita");
+                        } catch (CTException ex) {
+                            LOG.error(ex.getMessage(), ex);
+                        }
+                        return;
+                    }
+
+                    /* -------------------------------------------------
+                     * Aggiornamento UI della System‑Tray
+                     * ------------------------------------------------- */
+                    updateTray("In riproduzione: " + track.getArtist() + " – " + track.getTitle());
                     try {
-                        showBalloon("Attenzione!", "Nessuna traccia audio presente nella cartella predefinita");
+                        showBalloon(track);
                     } catch (CTException ex) {
                         LOG.error(ex.getMessage(), ex);
                     }
-                    return;
-                }
 
-                /* -------------------------------------------------
-                 * Aggiornamento UI della System‑Tray
-                 * ------------------------------------------------- */
-                updateTray("In riproduzione: " + track.getArtist() + " – " + track.getTitle());
-                try {
-                    showBalloon(track);
-                } catch (CTException ex) {
-                    LOG.error(ex.getMessage(), ex);
-                }
+                    LOG.info("-- RIPRODOTTO: %s | %s (%s)".formatted(track.getArtist(), track.getTitle(), track.getAlbum()));
+                    try {
+                        LOG.info("   durata: %s | %s".formatted(track.getDurationMMSS(), track.getFile().getCanonicalPath()));
+                    } catch (IOException ex) {
 
-                LOG.info("-- RIPRODOTTO: %s | %s (%s)".formatted(track.getArtist(), track.getTitle(), track.getAlbum()));
-                try {
-                    LOG.info("   durata: %s | %s".formatted(track.getDurationMMSS(), track.getFile().getCanonicalPath()));
-                } catch (IOException ex) {
+                    }
 
-                }
-
-                if (announcementEngine != null && speaker != null) {
-                    Optional<String> announcement = announcementEngine.maybeGenerate(track);
-                    if (announcement.isPresent()) {
-                        LOG.info("Generato annuncio automatico: " + announcement.get());
-                        speaker.speak(announcement.get());
-                        // Attendiamo che l'annuncio finisca prima di partire con la musica
-                        while (player.isPlaying()) {
-                            Thread.sleep(100);
+                    if (announcementEngine != null && speaker != null) {
+                        Optional<String> announcement = announcementEngine.maybeGenerate(track);
+                        if (announcement.isPresent()) {
+                            LOG.info("Generato annuncio automatico: " + announcement.get());
+                            speaker.speak(announcement.get());
+                            // Attendiamo che l'annuncio finisca prima di partire con la musica
+                            while (player.isPlaying()) {
+                                Thread.sleep(100);
+                            }
                         }
                     }
-                }
 
-                if (speaker != null) {
-                    speaker.speak(SpeechBuilder.fromTrack(track));
-                    Thread.sleep(200);
-                }
-
-                player.play(track);
-
-                /* -------------------------------------------------
-                 * Attesa fine traccia o pausa utente
-                 * ------------------------------------------------- */
-                while (player.isPlaying() || paused.get()) {
-                    Thread.sleep(200);
-                }
-                try {
-                    String jingleTrack = jingleEngine.getJingle();
-                    if (!jingleTrack.isEmpty()) {
-                        player.play(new File(jingleTrack));
-                        while (player.isPlaying() || paused.get()) {
-                            Thread.sleep(200);
-                        }
+                    if (speaker != null) {
+                        speaker.speak(SpeechBuilder.fromTrack(track));
                         Thread.sleep(200);
                     }
-                } catch (IOException ex) {
-                    LOG.error(ex.getMessage(), ex);
+
+                    player.play(track);
+
+                    /* -------------------------------------------------
+                     * Attesa fine traccia o pausa utente
+                     * ------------------------------------------------- */
+                    while (player.isPlaying() || paused.get()) {
+                        Thread.sleep(200);
+                    }
+                    try {
+                        String jingleTrack = jingleEngine.getJingle();
+                        if (!jingleTrack.isEmpty()) {
+                            player.play(new File(jingleTrack));
+                            while (player.isPlaying() || paused.get()) {
+                                Thread.sleep(200);
+                            }
+                            Thread.sleep(200);
+                        }
+                    } catch (IOException ex) {
+                        LOG.error(ex.getMessage(), ex);
+                    }
+                } catch (RuntimeException ex) {
+                    // un errore su un brano non deve chiudere la radio
+                    LOG.error("Errore nel ciclo di riproduzione, passo al brano successivo", ex);
+                    Thread.sleep(1000);
                 }
             }
         } catch (InterruptedException e) {

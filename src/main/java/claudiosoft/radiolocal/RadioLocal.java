@@ -28,6 +28,7 @@ import claudiosoft.radiolocal.ui.HelpDialog;
 import claudiosoft.radiolocal.ui.LinkInputDialog;
 import claudiosoft.radiolocal.ui.SplashScreen;
 import claudiosoft.radiolocal.ui.TrackSearchDialog;
+import claudiosoft.radiolocal.utility.ExternalTools;
 import claudiosoft.radiolocal.utility.YoutubeMp3Downloader;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -39,6 +40,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -71,6 +73,10 @@ public class RadioLocal {
     private static HelpDialog helpDlg;
 
     private static final ScheduledExecutorService logScheduler = Executors.newSingleThreadScheduledExecutor();
+
+    // lavori lunghi fuori dai thread grafici; le scansioni restano una alla volta
+    private static final ExecutorService libraryExecutor = Executors.newSingleThreadExecutor();
+    private static final ExecutorService downloadExecutor = Executors.newSingleThreadExecutor();
 
     public static void main(String[] args) {
         try {
@@ -133,28 +139,7 @@ public class RadioLocal {
         // splash screen
         String splashName = config.get("main", "splash", "all");
         String radioName = config.get("main", "radioName", "RadioLocal");
-        if (!splashName.equalsIgnoreCase("none")) {
-            try {
-                Platform.startup(() -> {
-                    Platform.setImplicitExit(false);
-
-                    try {
-                        SplashScreen.show(
-                                Path.of(SPLASH_FOLDER),
-                                "ClaudioSoft",
-                                radioName,
-                                Version.getVersion(),
-                                4.0,
-                                splashName
-                        );
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                });
-            } catch (Exception ex) {
-                logger.error(ex.getMessage(), ex);
-            }
-        }
+        startJavaFx(splashName, radioName);
 
         // 2. Libreria e Playlist
         LibraryScanner scanner = null;
@@ -178,7 +163,7 @@ public class RadioLocal {
                 );
 
                 try {
-                    java.awt.Desktop.getDesktop().edit(new File(RadioConst.CONFIG_FILE));
+                    openConfigFile();
                 } catch (IOException ex1) {
 
                 }
@@ -244,6 +229,58 @@ public class RadioLocal {
                 logScheduler.shutdownNow();
             }));
         }
+    }
+
+    /**
+     * JavaFX va sempre inizializzato: serve ai dialoghi anche quando lo splash
+     * screen e' disattivato.
+     */
+    private static void startJavaFx(final String splashName, final String radioName) {
+        try {
+            Platform.startup(new Runnable() {
+                @Override
+                public void run() {
+                    Platform.setImplicitExit(false);
+                    if (splashName.equalsIgnoreCase("none")) {
+                        return;
+                    }
+                    try {
+                        SplashScreen.show(
+                                Path.of(SPLASH_FOLDER),
+                                "ClaudioSoft",
+                                radioName,
+                                Version.getVersion(),
+                                4.0,
+                                splashName
+                        );
+                    } catch (Exception e) {
+                        logger.error("Impossibile mostrare lo splash screen", e);
+                    }
+                }
+            });
+        } catch (Exception ex) {
+            logger.error(ex.getMessage(), ex);
+        }
+    }
+
+    /**
+     * Apre il file di configurazione nell'editor di sistema. Su Linux l'azione
+     * "edit" spesso non e' disponibile: si ripiega su "open" o su xdg-open.
+     */
+    private static void openConfigFile() throws IOException {
+        File file = new File(RadioConst.CONFIG_FILE);
+        if (java.awt.Desktop.isDesktopSupported()) {
+            java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
+            if (desktop.isSupported(java.awt.Desktop.Action.EDIT)) {
+                desktop.edit(file);
+                return;
+            }
+            if (desktop.isSupported(java.awt.Desktop.Action.OPEN)) {
+                desktop.open(file);
+                return;
+            }
+        }
+        new ProcessBuilder("xdg-open", file.getAbsolutePath()).start();
     }
 
     private static void diskPing() {
@@ -345,9 +382,7 @@ public class RadioLocal {
             }
         });
 
-        File ffmpeg = new File("./res/ffmpeg/bin/ffmpeg.exe");
-        File yt = new File("./res/yt-dlp.exe");
-        if ((yt.exists() || ffmpeg.exists())) {
+        if (ExternalTools.ytDlp().isFile() && ExternalTools.ffmpeg().isFile()) {
 
             trayManager.addMenuItem("_________________________", new java.awt.event.ActionListener() {
                 @Override
@@ -358,33 +393,10 @@ public class RadioLocal {
             trayManager.addMenuItem("Download youtube link", new java.awt.event.ActionListener() {
                 @Override
                 public void actionPerformed(java.awt.event.ActionEvent e) {
-                    Platform.runLater(() -> {
-                        if (ytDownloadDlg != null) {
-                            return;
-                        }
-                        try {
-                            ytDownloadDlg = new LinkInputDialog();
-                            String link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
-                            if (link.isEmpty()) {
-                                return;
-                            }
-
-                            String downloadFolder = "Downloads";
-                            try {
-                                downloadFolder = "%s/Downloads".formatted(config.get("main", "root"));
-                            } catch (CTException ex) {
-                                logger.error(ex.getMessage(), ex);
-                            }
-                            new File(downloadFolder).mkdir();
-                            logger.info("starting download " + link);
-                            YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of(downloadFolder));
-                            downloader.downloadMp3(link);
-                            logger.info("download finished");
-                            JOptionPane.showMessageDialog(null, "Download terminato", "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
-                        } catch (IOException | InterruptedException ex) {
-                            logger.error(ex.getMessage(), ex);
-                        } finally {
-                            ytDownloadDlg = null;
+                    Platform.runLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            askAndDownload();
                         }
                     });
                 }
@@ -400,14 +412,17 @@ public class RadioLocal {
         trayManager.addMenuItem("Seleziona cartella", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                Platform.runLater(() -> {
-                    try {
-                        Optional<Path> path = FolderPopup.showDialog(null, Path.of(config.get("main", "root")));
-                        if (path.isPresent() && !path.isEmpty()) {
-                            service.setLibraryRoot(path.get());
+                Platform.runLater(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Optional<Path> path = FolderPopup.showDialog(null, Path.of(config.get("main", "root")));
+                            if (path.isPresent()) {
+                                changeLibraryRoot(path.get());
+                            }
+                        } catch (CTException ex) {
+                            logger.error(ex.getMessage(), ex);
                         }
-                    } catch (CTException | IOException | SQLException ex) {
-                        logger.error(ex.getMessage(), ex);
                     }
                 });
             }
@@ -416,11 +431,7 @@ public class RadioLocal {
         trayManager.addMenuItem("Forza scansione cartella corrente", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
-                try {
-                    service.rebuildCurrentLibrary();
-                } catch (CTException | IOException | SQLException ex) {
-                    logger.error(ex.getMessage(), ex);
-                }
+                rescanLibrary();
             }
         });
 
@@ -468,7 +479,7 @@ public class RadioLocal {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 try {
-                    java.awt.Desktop.getDesktop().edit(new File(RadioConst.CONFIG_FILE));
+                    openConfigFile();
                 } catch (IOException ex) {
                     logger.error("unable to open configuration file");
                 }
@@ -515,6 +526,86 @@ public class RadioLocal {
             public void actionPerformed(java.awt.event.ActionEvent e) {
                 logger.info("Richiesta di chiusura dalla TrayIcon");
                 System.exit(0);
+            }
+        });
+    }
+
+    private static void changeLibraryRoot(final Path root) {
+        libraryExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    service.setLibraryRoot(root);
+                } catch (Exception ex) {
+                    logger.error("Errore nel cambio della cartella", ex);
+                }
+            }
+        });
+    }
+
+    private static void rescanLibrary() {
+        libraryExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    service.rebuildCurrentLibrary();
+                } catch (Exception ex) {
+                    logger.error("Errore nella scansione della libreria", ex);
+                }
+            }
+        });
+    }
+
+    /**
+     * Chiede il link sul thread JavaFX e avvia il download in background.
+     */
+    private static void askAndDownload() {
+        if (ytDownloadDlg != null) {
+            return;
+        }
+        String link;
+        try {
+            ytDownloadDlg = new LinkInputDialog();
+            link = ytDownloadDlg.showDialog(null, "Inserisci link youtube", "Incolla link (Ctrl+V):");
+        } finally {
+            ytDownloadDlg = null;
+        }
+        if (!link.isEmpty()) {
+            downloadLink(link);
+        }
+    }
+
+    private static void downloadLink(final String link) {
+        downloadExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String downloadFolder = "Downloads";
+                    try {
+                        downloadFolder = "%s/Downloads".formatted(config.get("main", "root"));
+                    } catch (CTException ex) {
+                        logger.error(ex.getMessage(), ex);
+                    }
+                    new File(downloadFolder).mkdir();
+                    logger.info("starting download " + link);
+                    YoutubeMp3Downloader downloader = new YoutubeMp3Downloader(Path.of(downloadFolder));
+                    downloader.downloadMp3(link);
+                    logger.info("download finished");
+                    showInfoMessage("Download terminato");
+                } catch (IOException ex) {
+                    logger.error(ex.getMessage(), ex);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        });
+    }
+
+    private static void showInfoMessage(final String message) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                JOptionPane.showMessageDialog(null, message, "RadioLocal", JOptionPane.INFORMATION_MESSAGE);
             }
         });
     }
@@ -569,7 +660,7 @@ public class RadioLocal {
                         # -------------------------------------------------
                         [espeak]
                         # Percorso assoluto o relativo dell’eseguibile espeak (se non è nel PATH)
-                        path = "C:/Program Files/eSpeak NG/espeak-ng.exe"
+                        path = %s
 
                         # Voce da usare (it, en-us, …). Il formato è quello di eSpeak:
                         #   <lang>+<variant>   (es. it+f2 = voce femminile italiana)
@@ -603,6 +694,7 @@ public class RadioLocal {
                         # -----------------------------------------------------------------
                         #  Global announcements
                         # -----------------------------------------------------------------
+                        [announcements]
                         global_min_interval = 600
 
                         # -----------------------------------------------------------------
@@ -626,8 +718,11 @@ public class RadioLocal {
                         [news]
                         enabled = false
                         """;
+        String espeakPath = ExternalTools.isWindows()
+                ? "\"C:/Program Files/eSpeak NG/espeak-ng.exe\""
+                : "espeak-ng";
         try (PrintWriter out = new PrintWriter(RadioConst.CONFIG_FILE)) {
-            out.println(basicConf);
+            out.println(basicConf.formatted(espeakPath));
         }
     }
 }

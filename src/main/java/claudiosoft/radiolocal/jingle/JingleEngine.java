@@ -35,7 +35,10 @@ public class JingleEngine {
         jingleTracks = new ArrayList<>();
 
         String jFolder = config.get("jingle", "folder", "./jingle");
-        claudiosoft.utils.BasicUtils.listFilesForFolder(new File(jFolder), jingleTracks);
+        File folder = new File(jFolder);
+        if (folder.isDirectory()) {
+            claudiosoft.utils.BasicUtils.listFilesForFolder(folder, jingleTracks);
+        }
         if (jingleTracks.isEmpty()) {
             LOG.info("Nessun jingle trovato nella cartella %s".formatted(jFolder));
             enabled = false;
