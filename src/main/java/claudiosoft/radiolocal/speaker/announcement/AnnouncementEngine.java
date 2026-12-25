@@ -16,9 +16,16 @@ public class AnnouncementEngine {
     private final long globalMinIntervalSec;
     private long lastAnnouncement = 0;
 
-    public AnnouncementEngine(List<AnnouncementProvider> providers, long globalMinIntervalSec) {
+    /**
+     * ogni quanti secondi annunciare il meteo (0 = nessuna programmazione)
+     */
+    private final long weatherEverySec;
+    private volatile long lastWeather = System.currentTimeMillis() / 1000;
+
+    public AnnouncementEngine(List<AnnouncementProvider> providers, long globalMinIntervalSec, long weatherEverySec) {
         this.providers = providers;
         this.globalMinIntervalSec = globalMinIntervalSec;
+        this.weatherEverySec = weatherEverySec;
     }
 
     /**
@@ -29,7 +36,20 @@ public class AnnouncementEngine {
      * @return Optional con il testo da dire (vuoto → nessun annuncio)
      */
     public Optional<String> maybeGenerate(Track currentTrack) {
-        long now = System.currentTimeMillis() / 1000;
+        return maybeGenerate(currentTrack, System.currentTimeMillis() / 1000);
+    }
+
+    Optional<String> maybeGenerate(Track currentTrack, long now) {
+        // il meteo programmato ha la precedenza e non aspetta l'intervallo generale
+        if (weatherEverySec > 0 && now - lastWeather >= weatherEverySec) {
+            Optional<String> weather = forceAnnouncement(WeatherProvider.class, currentTrack);
+            if (weather.isPresent()) {
+                lastWeather = now;
+                lastAnnouncement = now;
+                return weather;
+            }
+        }
+
         if (now - lastAnnouncement < globalMinIntervalSec) {
             return Optional.empty(); // troppo presto per un nuovo annuncio
         }
@@ -40,7 +60,8 @@ public class AnnouncementEngine {
         // Esempio di probabilità:
         // 0‑15 → meteo (15 %), 16‑40 → artista (25 %), 41‑50 → news (10 %), resto nessuno
         AnnouncementProvider chosen = null;
-        if (roll < 15) {
+        // con il meteo programmato non lo si estrae anche a caso
+        if (roll < 15 && weatherEverySec <= 0) {
             chosen = providers.stream()
                     .filter(p -> p instanceof WeatherProvider).findFirst().orElse(null);
         } else if (roll < 40) {

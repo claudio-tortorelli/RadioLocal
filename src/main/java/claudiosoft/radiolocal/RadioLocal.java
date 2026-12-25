@@ -178,21 +178,29 @@ public class RadioLocal {
         trayManager = new TrayIconManager();
         player = new JavaSoundAudioPlayer();
 
-        // 4. Speaker TTS (MaryTTS o eSpeak)
+        // 4. Speaker TTS (MaryTTS o eSpeak). Serve per presentare i brani
+        // (enableSpeaker) e per il meteo, che usano un player separato
         boolean enableSpeaker = config.get("main", "enableSpeaker", "true").equalsIgnoreCase("true");
-        if (enableSpeaker) {
+        boolean enableWeather = config.get("weather", "enabled", "true").equalsIgnoreCase("true");
+        AudioPlayer speechPlayer = new JavaSoundAudioPlayer();
+        if (enableSpeaker || enableWeather) {
             String speakerType = config.get("main", "speakerType", "marytts");
-            if (speakerType.equalsIgnoreCase("marytts")) {
-                speaker = new MarySpeaker(player, config);
-            } else if (speakerType.equalsIgnoreCase("espeak")) {
-                speaker = new EspeakSpeaker(player, config);
+            try {
+                if (speakerType.equalsIgnoreCase("marytts")) {
+                    speaker = new MarySpeaker(speechPlayer, config);
+                } else if (speakerType.equalsIgnoreCase("espeak")) {
+                    speaker = new EspeakSpeaker(speechPlayer, config);
+                }
+            } catch (Exception ex) {
+                // la radio funziona anche senza voce
+                logger.error("Sintesi vocale non disponibile", ex);
             }
         }
 
         // 5. Motore Annunci
         List<AnnouncementProvider> providers = new ArrayList<>();
 
-        if (config.get("weather", "enabled", "true").equalsIgnoreCase("true")) {
+        if (enableWeather) {
             providers.add(new WeatherProvider(
                     config.get("weather", "apiKey", ""),
                     config.get("weather", "location", "Roma,IT"),
@@ -214,12 +222,13 @@ public class RadioLocal {
         }
 
         long globalMinInterval = config.getLong("announcements", "global_min_interval", "600");
-        announcementEngine = new AnnouncementEngine(providers, globalMinInterval);
+        long weatherEveryMin = enableWeather ? config.getLong("weather", "every", "60") : 0;
+        announcementEngine = new AnnouncementEngine(providers, globalMinInterval, weatherEveryMin * 60);
 
         JingleEngine jingleEngine = new JingleEngine(config);
 
         // 6. Servizio Radio (Il coordinatore)
-        service = new RadioStationService(config, playlist, player, speaker, trayManager, scanner, announcementEngine, jingleEngine);
+        service = new RadioStationService(config, playlist, player, speechPlayer, speaker, trayManager, scanner, announcementEngine, jingleEngine);
 
         boolean enableDiskPing = config.get("logger", "enableDiskPing", "false").equalsIgnoreCase("true");
         if (enableDiskPing) {
@@ -443,13 +452,15 @@ public class RadioLocal {
             }
         });
 
-//        // Annunci Forzati
-//        trayManager.addMenuItem("Forza Meteo", new java.awt.event.ActionListener() {
-//            @Override
-//            public void actionPerformed(java.awt.event.ActionEvent e) {
-//                service.forceWeather();
-//            }
-//        });
+// Annunci Forzati
+        if (isWeatherEnabled()) {
+            trayManager.addMenuItem("Meteo adesso", new java.awt.event.ActionListener() {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    service.forceWeather();
+                }
+            });
+        }
 //
 //        trayManager.addMenuItem("Forza Info Artista", new java.awt.event.ActionListener() {
 //            @Override
@@ -530,6 +541,15 @@ public class RadioLocal {
                 System.exit(0);
             }
         });
+    }
+
+    private static boolean isWeatherEnabled() {
+        try {
+            return config.get("weather", "enabled", "true").equalsIgnoreCase("true");
+        } catch (CTException ex) {
+            logger.error(ex.getMessage(), ex);
+            return false;
+        }
     }
 
     private static void changeLibraryRoot(final Path root) {
@@ -713,8 +733,12 @@ public class RadioLocal {
                         [weather]
                         enabled = false
                         location = Arezzo,IT
-                        apiKey = 
-                        interval = 1
+                        # chiave gratuita da https://openweathermap.org
+                        apiKey =
+                        # secondi per cui riusare i dati scaricati (minimo 600)
+                        interval = 600
+                        # annuncio ogni N minuti; 0 = a caso tra i brani
+                        every = 60
 
                         # -----------------------------------------------------------------
                         #  Artist info

@@ -93,7 +93,7 @@ Esempio di `radiolocal_schema.txt`:
 | `[espeak]` | `path`, `voice`, `speed` |
 | `[marytts]` | `voice` |
 | `[jingle]` | `enabled`, `folder`, `random`, `frequency` (ogni quanti brani) |
-| `[weather]` | `enabled`, `apiKey` (OpenWeatherMap), `location`, `interval` (secondi) |
+| `[weather]` | `enabled`, `apiKey` (OpenWeatherMap), `location`, `interval` (secondi di validità dei dati, minimo 600), `every` (minuti tra gli annunci) |
 | `[artist]` | `enabled` |
 | `[news]` | `enabled` |
 | `[announcements]` | `global_min_interval`, `artist_ttl`, `news_api_key` (NewsAPI), `news_interval` (tutti i tempi in secondi) |
@@ -106,6 +106,15 @@ Il file generato al primo avvio contiene già la sezione `[announcements]`; nell
 [announcements]
 global_min_interval = 600
 ```
+
+## Meteo
+
+Con `[weather] enabled = true` e una chiave [OpenWeatherMap](https://openweathermap.org) la radio legge le condizioni attuali, la previsione per le prossime 12 ore e quella per domani.
+
+- **Programmato:** ogni `every` minuti (predefinito 60), tra un brano e l'altro. Con `every = 0` viene invece estratto a caso.
+- **Su richiesta:** `ESC + W` oppure "Meteo adesso" nel menu. Il brano si ferma, viene letto il meteo e poi riprende.
+
+La voce viene attivata anche con `enableSpeaker = false`; in quel caso i brani non vengono presentati.
 
 ## Sviluppo
 

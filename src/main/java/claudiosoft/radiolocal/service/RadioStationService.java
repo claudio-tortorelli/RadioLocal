@@ -46,6 +46,10 @@ public class RadioStationService {
     private final JingleEngine jingleEngine;
 
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
+    // annunci richiesti dall'utente: fuori dai thread di tasti e menu
+    private final ExecutorService announcementExec = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean announcing = new AtomicBoolean(false);
+    private final AudioPlayer speechPlayer;
 
     /* -------------------------------------------------------------
        Stato di pausa / forzatura brano
@@ -53,7 +57,7 @@ public class RadioStationService {
     private final AtomicBoolean paused = new AtomicBoolean(false);
     private final AtomicReference<Track> forcedTrack = new AtomicReference<>(null);
 
-    public RadioStationService(Config config, PlaylistManager pl, AudioPlayer plr, SpeakerEngine speaker, TrayIconManager tr, LibraryScanner libScanner, AnnouncementEngine engine, JingleEngine jingleEngine) throws CTException {
+    public RadioStationService(Config config, PlaylistManager pl, AudioPlayer plr, AudioPlayer speechPlayer, SpeakerEngine speaker, TrayIconManager tr, LibraryScanner libScanner, AnnouncementEngine engine, JingleEngine jingleEngine) throws CTException {
         this.config = config;
         this.playlist = pl;
         this.player = plr;
@@ -61,7 +65,9 @@ public class RadioStationService {
         this.tray = tr;
         this.libraryScanner = libScanner;
         this.announcementEngine = engine; // può essere null (senza funzionalità richiesta)
+        this.speechPlayer = speechPlayer;
         this.player.setVolume(config.getInt("main", "startVolume", "50"));
+        this.speechPlayer.setVolume(player.getVolume());
         this.jingleEngine = jingleEngine;
     }
 
@@ -156,32 +162,30 @@ public class RadioStationService {
                         Optional<String> announcement = announcementEngine.maybeGenerate(track);
                         if (announcement.isPresent()) {
                             LOG.info("Generato annuncio automatico: " + announcement.get());
-                            speaker.speak(announcement.get());
-                            // Attendiamo che l'annuncio finisca prima di partire con la musica
-                            while (player.isPlaying()) {
-                                Thread.sleep(100);
-                            }
+                            say(announcement.get());
                         }
                     }
 
-                    if (speaker != null) {
-                        speaker.speak(SpeechBuilder.fromTrack(track));
+                    if (speaker != null && config.get("main", "enableSpeaker", "true").equalsIgnoreCase("true")) {
+                        say(SpeechBuilder.fromTrack(track));
                         Thread.sleep(200);
                     }
 
+                    waitAnnouncement();
                     player.play(track);
 
                     /* -------------------------------------------------
                      * Attesa fine traccia o pausa utente
                      * ------------------------------------------------- */
-                    while (player.isPlaying() || paused.get()) {
+                    while (player.isPlaying() || paused.get() || announcing.get()) {
                         Thread.sleep(200);
                     }
                     try {
                         String jingleTrack = jingleEngine.getJingle();
                         if (!jingleTrack.isEmpty()) {
+                            waitAnnouncement();
                             player.play(new File(jingleTrack));
-                            while (player.isPlaying() || paused.get()) {
+                            while (player.isPlaying() || paused.get() || announcing.get()) {
                                 Thread.sleep(200);
                             }
                             Thread.sleep(200);
@@ -189,6 +193,8 @@ public class RadioStationService {
                     } catch (IOException ex) {
                         LOG.error(ex.getMessage(), ex);
                     }
+                } catch (CTException ex) {
+                    LOG.error(ex.getMessage(), ex);
                 } catch (RuntimeException ex) {
                     // un errore su un brano non deve chiudere la radio
                     LOG.error("Errore nel ciclo di riproduzione, passo al brano successivo", ex);
@@ -199,6 +205,18 @@ public class RadioStationService {
             Thread.currentThread().interrupt();
         } finally {
             shutdown();
+        }
+    }
+
+    /* ------------------- Voce ------------------- */
+    // una frase alla volta; speak() ritorna a lettura finita
+    private synchronized void say(String text) {
+        speaker.speak(text);
+    }
+
+    private void waitAnnouncement() throws InterruptedException {
+        while (announcing.get()) {
+            Thread.sleep(100);
         }
     }
 
@@ -239,12 +257,14 @@ public class RadioStationService {
     public void increaseVolume() throws CTException {
         int vol = Math.min(100, player.getVolume() + config.getInt("main", "volumeStep", "5"));
         player.setVolume(vol);
+        speechPlayer.setVolume(vol);
         LOG.info("volume is %d".formatted(vol));
     }
 
     public void decreaseVolume() throws CTException {
         int vol = Math.max(0, player.getVolume() - config.getInt("main", "volumeStep", "5"));
         player.setVolume(vol);
+        speechPlayer.setVolume(vol);
         LOG.info("volume is %d".formatted(vol));
     }
 
@@ -266,6 +286,11 @@ public class RadioStationService {
 
     public void togglePause() {
         boolean wasPaused = paused.getAndSet(!paused.get());
+        if (announcing.get()) {
+            // il brano è già fermo: la pausa vale alla fine dell'annuncio
+            LOG.info(wasPaused ? "play dopo l'annuncio" : "pause");
+            return;
+        }
         if (wasPaused) {
             player.resume();
             LOG.info("play (ripresa)");
@@ -300,17 +325,43 @@ public class RadioStationService {
         triggerForcedAnnouncement(NewsProvider.class);
     }
 
-    private void triggerForcedAnnouncement(Class<? extends AnnouncementProvider> providerClass) {
+    private void triggerForcedAnnouncement(final Class<? extends AnnouncementProvider> providerClass) {
         if (announcementEngine == null || speaker == null) {
+            LOG.warn("Annuncio non disponibile: sintesi vocale non attiva");
             return;
         }
-
-        // Recuperiamo la traccia corrente dal player (se possibile) o dalla playlist
-        Track current = playlist.current();
-        announcementEngine.forceAnnouncement(providerClass, current).ifPresent(text -> {
-            LOG.info("Annuncio forzato via hotkey: " + text);
-            speaker.speak(text);
+        announcementExec.submit(new Runnable() {
+            @Override
+            public void run() {
+                announceNow(providerClass);
+            }
         });
+    }
+
+    /**
+     * Legge subito un annuncio: ferma il brano, parla, poi lo riprende.
+     */
+    private void announceNow(Class<? extends AnnouncementProvider> providerClass) {
+        try {
+            Optional<String> text = announcementEngine.forceAnnouncement(providerClass, playlist.current());
+            if (!text.isPresent()) {
+                showBalloon("Annuncio non disponibile", "Controllare configurazione e connessione (dettagli nel log)");
+                return;
+            }
+            LOG.info("Annuncio richiesto: " + text.get());
+            announcing.set(true);
+            try {
+                player.pause();
+                say(text.get());
+            } finally {
+                if (!paused.get()) {
+                    player.resume();
+                }
+                announcing.set(false);
+            }
+        } catch (CTException | RuntimeException ex) {
+            LOG.error("Errore durante l'annuncio", ex);
+        }
     }
 
     public void showWindow() {
@@ -323,8 +374,10 @@ public class RadioStationService {
         LOG.info("Arresto della RadioStation");
         try {
             player.stop();
+            speechPlayer.stop();
         } catch (Exception ignored) {
         }
+        announcementExec.shutdownNow();
         exec.shutdownNow();
         System.exit(0);
     }
