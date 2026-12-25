@@ -11,6 +11,8 @@ public final class Track {
     private final String album;
     private final int durationSec;   // opzionale, 0 se ignoto
     private boolean isUnknown = false;
+    private String featuring;        // artisti ospiti, può essere null
+    private Integer year;            // può essere null
 
     public Track(File file, String title, String artist, String album, int durationSec) {
         this.file = Objects.requireNonNull(file);
@@ -30,6 +32,22 @@ public final class Track {
 
     public String getArtist() {
         return artist;
+    }
+
+    public String getFeaturing() {
+        return featuring;
+    }
+
+    public void setFeaturing(String featuring) {
+        this.featuring = featuring;
+    }
+
+    public Integer getYear() {
+        return year;
+    }
+
+    public void setYear(Integer year) {
+        this.year = year;
     }
 
     public String getAlbum() {

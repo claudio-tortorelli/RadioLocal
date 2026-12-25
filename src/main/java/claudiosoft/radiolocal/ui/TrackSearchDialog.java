@@ -176,7 +176,9 @@ public class TrackSearchDialog extends Dialog<List<Track>> {
     }
 
     private static boolean matchesArtist(Track track, String query) {
-        return track.getArtist().toLowerCase(Locale.ROOT).contains(query);
+        String featuring = track.getFeaturing();
+        return track.getArtist().toLowerCase(Locale.ROOT).contains(query)
+                || (featuring != null && featuring.toLowerCase(Locale.ROOT).contains(query));
     }
 
     private static boolean matchesAlbum(Track track, String query) {

@@ -10,6 +10,7 @@ import claudiosoft.radiolocal.model.Track;
 import claudiosoft.radiolocal.player.AudioPlayer;
 import claudiosoft.radiolocal.player.PlaylistManager;
 import claudiosoft.radiolocal.scanner.LibraryScanner;
+import claudiosoft.radiolocal.scanner.SchemaResolver;
 import claudiosoft.radiolocal.speaker.SpeakerEngine;
 import claudiosoft.radiolocal.speaker.SpeechBuilder;
 import claudiosoft.radiolocal.speaker.announcement.*;
@@ -329,7 +330,8 @@ public class RadioStationService {
     }
 
     public void setLibraryRoot(Path rootPath) throws IOException, SQLException, CTException {
-        libraryScanner = new LibraryScanner(rootPath);
+        libraryScanner = new LibraryScanner(rootPath,
+                SchemaResolver.parseList(config.get("library", "schemas", SchemaResolver.DEFAULT_SCHEMAS)));
         Library lib = libraryScanner.scan(true); // this will rebuild local library, TODO should be optional
         playlist = new PlaylistManager(lib.getAllTracks());
 

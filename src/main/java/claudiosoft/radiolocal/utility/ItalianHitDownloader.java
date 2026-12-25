@@ -7,12 +7,15 @@ package claudiosoft.radiolocal.utility;
  *
  * @author claudio.tortorelli
  */
+import claudiosoft.radiolocal.scanner.TitleAnalyzer;
+import claudiosoft.radiolocal.scanner.TrackName;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -99,16 +102,19 @@ public final class ItalianHitDownloader {
         Files.createDirectories(dir);
 
         Path log = dir.resolve(t.id() + ".log");
-        ProcessBuilder pb = new ProcessBuilder(
+        List<String> command = new ArrayList<>(List.of(
                 yt.getCanonicalPath(),
                 "--no-playlist",
                 "-x",
                 "--audio-format", "mp3",
                 "--audio-quality", "192K",
                 "--ffmpeg-location", ffmpeg.getCanonicalPath(),
-                "-o", dir.resolve("%(title)s.%(ext)s").toString(),
-                videoUrl
-        ).redirectErrorStream(true).redirectOutput(log.toFile());
+                "-o", dir.resolve("%(title)s.%(ext)s").toString()));
+        command.addAll(YtDlpOutput.arguments());
+        command.add(videoUrl);
+        ProcessBuilder pb = new ProcessBuilder(command)
+                .redirectErrorStream(true)
+                .redirectOutput(log.toFile());
 
 
         Process p = pb.start();
@@ -117,10 +123,38 @@ public final class ItalianHitDownloader {
             throw new IOException("timeout yt-dlp");
         }
         if (p.exitValue() == 0) {
+            writeTags(log, t);
             Files.writeString(dir.resolve(t.id() + ".txt"),
                     t.url() + System.lineSeparator()
                     + t.artist() + " - " + t.title() + System.lineSeparator());
         }
+    }
+
+    /**
+     * Scrive nel file appena scaricato artista e titolo della classifica.
+     */
+    private void writeTags(Path log, Track t) {
+        try {
+            String output = new String(Files.readAllBytes(log), StandardCharsets.UTF_8);
+            String path = YtDlpOutput.value(output, "FILE");
+            if (path == null) {
+                System.err.println("  Tag non scritti, percorso non trovato: " + t.url());
+                return;
+            }
+            String artist = "UnknownArtist".equals(t.artist()) ? null : t.artist();
+            TrackName name = TitleAnalyzer.analyze(t.title(), artist, chartYear());
+            AudioTagger.write(new File(path), name.artist(), name.title(), name.featuring(), name.year(), t.url());
+        } catch (IOException e) {
+            System.err.println("  Tag non scritti per " + t.url() + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * L'anno della classifica è il nome della cartella di destinazione.
+     */
+    private Integer chartYear() {
+        String name = outDir.getFileName().toString();
+        return name.matches("\\d{4}") ? Integer.valueOf(name) : null;
     }
 
     static synchronized boolean alreadyDownloaded(Path outDir, String id) throws IOException {

@@ -13,6 +13,7 @@ import claudiosoft.radiolocal.player.AudioPlayer;
 import claudiosoft.radiolocal.player.JavaSoundAudioPlayer;
 import claudiosoft.radiolocal.player.PlaylistManager;
 import claudiosoft.radiolocal.scanner.LibraryScanner;
+import claudiosoft.radiolocal.scanner.SchemaResolver;
 import claudiosoft.radiolocal.service.RadioStationService;
 import claudiosoft.radiolocal.speaker.EspeakSpeaker;
 import claudiosoft.radiolocal.speaker.MarySpeaker;
@@ -145,7 +146,8 @@ public class RadioLocal {
         LibraryScanner scanner = null;
         while (!libraryScanned) {
             Path rootPath = new File(config.get("main", "root")).toPath();
-            scanner = new LibraryScanner(rootPath);
+            scanner = new LibraryScanner(rootPath,
+                    SchemaResolver.parseList(config.get("library", "schemas", SchemaResolver.DEFAULT_SCHEMAS)));
             try {
                 library = scanner.scan();
                 libraryScanned = true;
@@ -647,6 +649,14 @@ public class RadioLocal {
                         splash = all
                         radioName = RadioLocal
  
+                        # -------------------------------------------------
+                        #  Libreria: schemi delle cartelle, separati da |
+                        #  in ordine di importanza. Campi: {anno} {lettera}
+                        #  {artista} {album} {titolo} {traccia} {ignora}
+                        # -------------------------------------------------
+                        [library]
+                        # schemas = {lettera}/{artista}/{album}/{titolo} | {lettera}/{artista}/{titolo}
+
                         # -------------------------------------------------
                         #  Logger
                         # -------------------------------------------------

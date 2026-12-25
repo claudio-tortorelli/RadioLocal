@@ -43,9 +43,43 @@ La cartella scelta dal menu vale fino alla chiusura: al riavvio si riparte da `r
 ## Libreria
 
 - Formati: MP3, OGG, FLAC, WAV.
-- Titolo, artista e album vengono letti dai tag; se mancano, si ricavano dal percorso `Lettera/Artista/Album/brano`.
-- La libreria è salvata in `library.db` dentro la cartella root. I file aggiunti o rimossi compaiono solo dopo "Forza scansione cartella corrente".
-- I download da YouTube finiscono in `<root>/Downloads`.
+- La libreria è salvata in `library.db` dentro la cartella root. I file aggiunti o rimossi, e le modifiche agli schemi, hanno effetto solo dopo "Forza scansione cartella corrente".
+- I download da YouTube finiscono in `<root>/Downloads`, con i tag già scritti.
+
+### Come vengono ricavati i dati
+
+1. Titolo, artista e album vengono letti dai tag.
+2. Ciò che manca si ricava dal percorso, secondo gli schemi.
+3. Il titolo viene ripulito: "Official Video", "HD" e simili, numero di traccia, artista ripetuto, ospiti ("feat.", salvati a parte).
+
+### Schemi delle cartelle
+
+Ogni parte dello schema è una cartella, l'ultima è il nome del file senza estensione. Campi: `{anno}`, `{lettera}`, `{artista}`, `{album}`, `{titolo}`, `{traccia}`, `{ignora}`. Il resto del testo deve corrispondere alla lettera. Vince il primo schema che corrisponde.
+
+Senza configurazione valgono, in ordine:
+
+```
+Downloads/{titolo}
+{anno}/{artista}/{titolo}
+{lettera}/{artista}/{album}/{titolo}
+{lettera}/{artista}/{titolo}
+{anno}/{titolo}
+{artista}/{album}/{titolo}
+{artista}/{titolo}
+{titolo}
+```
+
+Si possono cambiare in due modi:
+
+- **Per tutta la libreria**, in `radiolocal_config.txt`: `[library]`, `schemas = ...`, separati da `|`. L'elenco sostituisce quello predefinito.
+- **Per una cartella e le sue sottocartelle**, con un file `radiolocal_schema.txt` in quella cartella: uno schema per riga, `#` per i commenti. I percorsi partono dalla cartella che contiene il file. Se nessuno corrisponde, si passa ai file delle cartelle superiori e poi agli schemi generali.
+
+Esempio di `radiolocal_schema.txt`:
+
+```
+# compilation: nessuna cartella per artista
+{album}/{traccia} - {artista} - {titolo}
+```
 
 ## Configurazione
 
@@ -54,6 +88,7 @@ La cartella scelta dal menu vale fino alla chiusura: al riavvio si riparte da `r
 | Sezione | Chiavi |
 |---|---|
 | `[main]` | `root`, `startVolume`, `volumeStep`, `enableSpeaker`, `speakerType` (`marytts` o `espeak`), `enableHotKeys`, `showBalloon`, `splash` (`all`, `none` o il nome di un'immagine), `radioName` |
+| `[library]` | `schemas` |
 | `[logger]` | `level`, `enableDiskPing`, `diskPingSeconds` |
 | `[espeak]` | `path`, `voice`, `speed` |
 | `[marytts]` | `voice` |

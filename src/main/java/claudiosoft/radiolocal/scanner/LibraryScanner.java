@@ -30,7 +30,14 @@ public class LibraryScanner {
     private Path dbFile;             // <root>/library.db
     private PrintWriter exceptionsWriter;   // file per i brani incompleti
 
+    private final List<PathSchema> schemas;
+
     public LibraryScanner(Path root) {
+        this(root, SchemaResolver.parseList(SchemaResolver.DEFAULT_SCHEMAS));
+    }
+
+    public LibraryScanner(Path root, List<PathSchema> schemas) {
+        this.schemas = schemas;
         this.root = root;
         this.dbFile = root.resolve("library.db");
     }
@@ -65,11 +72,12 @@ public class LibraryScanner {
     }
 
     private void scanFileSystem(Library lib) throws IOException {
+        final SchemaResolver resolver = new SchemaResolver(root, schemas);
         Files.walkFileTree(root, new SimpleFileVisitor<Path>() {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                 if (hasAudioExtension(file)) {
-                    processFile(file, lib);
+                    processFile(file, lib, resolver);
                 }
                 return FileVisitResult.CONTINUE;
             }
@@ -82,11 +90,12 @@ public class LibraryScanner {
         });
     }
 
-    private void processFile(Path curPath, Library lib) {
+    private void processFile(Path curPath, Library lib, SchemaResolver resolver) {
         String title = null;
         String artist = null;
         String album = null;
         int duration = 0;
+        Integer tagYear = null;
 
         // --- STEP 1: Prova con jaudiotagger ---
         try {
@@ -96,42 +105,38 @@ public class LibraryScanner {
                 title = getTagValue(tag, FieldKey.TITLE);
                 artist = getTagValue(tag, FieldKey.ARTIST);
                 album = getTagValue(tag, FieldKey.ALBUM);
+                tagYear = parseYear(getTagValue(tag, FieldKey.YEAR));
             }
             duration = (int) af.getAudioHeader().getTrackLength();
         } catch (Exception e) {
             LOG.debug("Tagging fallito per %s, provo inferenza da path".formatted(curPath.getFileName()));
         }
 
-        // --- STEP 2: Fallback su Path Inference ---
-        // Path relativo: Letter/Artist/Album/title.mp3 (nameCount=4) oppure Letter/Artist/title.mp3 (nameCount=3)
-        Path relativePath = root.relativize(curPath);
-        int nameCount = relativePath.getNameCount();
+        // --- STEP 2: campi ricavati dal percorso secondo lo schema ---
+        Map<String, String> fields = resolver.resolve(curPath);
+        String schemaYear = fields.get("anno");
+        Integer folderYear = schemaYear == null ? null : Integer.valueOf(schemaYear);
 
         if (artist == null || artist.isBlank()) {
-            if (nameCount >= 2) {
-                artist = relativePath.getName(1).toString();
-            }
+            artist = fields.get("artista");
         }
-
         if (album == null || album.isBlank()) {
-            // L'album è presente solo se ci sono 4 elementi (Lettera, Artista, Album, File)
-            if (nameCount == 4) {
-                album = relativePath.getName(2).toString();
-            }
+            album = fields.get("album");
         }
-
-        boolean isUnknown = false;
+        if (title == null || title.isBlank()) {
+            title = fields.get("titolo");
+        }
         if (title == null || title.isBlank()) {
             String filename = curPath.getFileName().toString();
             int lastDot = filename.lastIndexOf('.');
             title = (lastDot != -1) ? filename.substring(0, lastDot) : filename;
-
-            isUnknown = (artist == null || artist.isBlank()) && (album == null || album.isBlank());
         }
 
-        // --- STEP 3: Normalizzazione e Valori di Default ---
-        title = cleanMetadata(title, "unknownTitle");
-        artist = cleanMetadata(artist, "unknownArtist");
+        // --- STEP 3: pulizia del titolo e valori di default ---
+        TrackName name = TitleAnalyzer.analyze(title, artist, folderYear);
+        boolean isUnknown = name.artist() == null;
+        title = cleanMetadata(name.title(), "unknownTitle");
+        artist = cleanMetadata(name.artist(), "unknownArtist");
         album = cleanMetadata(album, "unknownAlbum");
 
         // --- STEP 4: Inserimento in Library ---
@@ -152,6 +157,8 @@ public class LibraryScanner {
 
         Track track = new Track(curPath.toFile(), title, artist, album, duration);
         track.setUnknown(isUnknown);
+        track.setFeaturing(name.featuring());
+        track.setYear(tagYear != null ? tagYear : name.year());
         alb.addTrack(track);
     }
 
@@ -173,24 +180,26 @@ public class LibraryScanner {
             stmt.execute("PRAGMA foreign_keys = ON;");
             stmt.execute("CREATE TABLE IF NOT EXISTS artist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE);");
             stmt.execute("CREATE TABLE IF NOT EXISTS album (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, artist_id INTEGER NOT NULL, UNIQUE(name, artist_id), FOREIGN KEY(artist_id) REFERENCES artist(id) ON DELETE CASCADE);");
-            stmt.execute("CREATE TABLE IF NOT EXISTS track (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, title TEXT, duration INTEGER, album_id INTEGER NOT NULL, is_unknown INTEGER NOT NULL DEFAULT 0, FOREIGN KEY(album_id) REFERENCES album(id) ON DELETE CASCADE);");
+            stmt.execute("CREATE TABLE IF NOT EXISTS track (id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL, title TEXT, duration INTEGER, album_id INTEGER NOT NULL, is_unknown INTEGER NOT NULL DEFAULT 0, featuring TEXT, year INTEGER, FOREIGN KEY(album_id) REFERENCES album(id) ON DELETE CASCADE);");
         }
-        addUnknownColumnIfMissing(conn);
+        addColumnIfMissing(conn, "is_unknown", "INTEGER NOT NULL DEFAULT 0");
+        addColumnIfMissing(conn, "featuring", "TEXT");
+        addColumnIfMissing(conn, "year", "INTEGER");
     }
 
     /**
-     * I DB creati dalle versioni precedenti non hanno la colonna is_unknown.
+     * I DB creati dalle versioni precedenti non hanno tutte le colonne.
      */
-    private void addUnknownColumnIfMissing(Connection conn) throws SQLException {
+    private void addColumnIfMissing(Connection conn, String column, String type) throws SQLException {
         try (Statement stmt = conn.createStatement()) {
             try (ResultSet rs = stmt.executeQuery("PRAGMA table_info(track)")) {
                 while (rs.next()) {
-                    if ("is_unknown".equalsIgnoreCase(rs.getString("name"))) {
+                    if (column.equalsIgnoreCase(rs.getString("name"))) {
                         return;
                     }
                 }
             }
-            stmt.execute("ALTER TABLE track ADD COLUMN is_unknown INTEGER NOT NULL DEFAULT 0");
+            stmt.execute("ALTER TABLE track ADD COLUMN " + column + " " + type);
         }
     }
 
@@ -246,7 +255,7 @@ public class LibraryScanner {
             }
 
             // 3) Tracce (SALVATAGGIO PATH RELATIVO)
-            String insertTrackSql = "INSERT INTO track(path, title, duration, album_id, is_unknown) VALUES(?,?,?,?,?)";
+            String insertTrackSql = "INSERT INTO track(path, title, duration, album_id, is_unknown, featuring, year) VALUES(?,?,?,?,?,?,?)";
             try (PreparedStatement insertTrack = conn.prepareStatement(insertTrackSql)) {
                 for (Artist artist : lib.getArtists()) {
                     Long aId = artistIdMap.get(artist.getName());
@@ -262,6 +271,8 @@ public class LibraryScanner {
                             insertTrack.setInt(3, track.getDurationSec());
                             insertTrack.setLong(4, alId);
                             insertTrack.setInt(5, track.isUnknown() ? 1 : 0);
+                            insertTrack.setString(6, track.getFeaturing());
+                            insertTrack.setObject(7, track.getYear());
                             insertTrack.addBatch();
                         }
                     }
@@ -338,7 +349,7 @@ public class LibraryScanner {
                 }
             }
 
-            try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery("SELECT path, title, duration, album_id, is_unknown FROM track")) {
+            try (Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery("SELECT path, title, duration, album_id, is_unknown, featuring, year FROM track")) {
                 while (rs.next()) {
                     String relPath = rs.getString("path");
                     // RICOSTRUZIONE PATH ASSOLUTO
@@ -351,6 +362,9 @@ public class LibraryScanner {
                     if (album != null) {
                         Track track = new Track(file, title, album.getArtist().getName(), album.getName(), duration);
                         track.setUnknown(rs.getInt("is_unknown") != 0);
+                        track.setFeaturing(rs.getString("featuring"));
+                        int year = rs.getInt("year");
+                        track.setYear(rs.wasNull() ? null : year);
                         album.addTrack(track);
                     }
                 }
@@ -360,20 +374,19 @@ public class LibraryScanner {
         return lib;
     }
 
+    private Integer parseYear(String value) {
+        if (value != null && value.matches("(19|20)\\d{2}.*")) {
+            return Integer.valueOf(value.substring(0, 4));
+        }
+        return null;
+    }
+
     private String cleanMetadata(String val, String defaultVal) {
         if (val == null) {
             return defaultVal;
         }
-        // Rimuove caratteri speciali, punteggiatura e parentesi all'inizio e alla fine
-        val = val.trim().replaceAll("^[^\\p{L}\\p{M}\\p{N}\\s]+|[^\\p{L}\\p{M}\\p{N}\\s]+$", "");
-        val = val.replace("(", "");
-        val = val.replace("[", "");
-        val = val.replace(")", "");
-        val = val.replace("]", "");
-        if (val.isEmpty()) {
-            return defaultVal;
-        }
-        return val;
+        val = TitleAnalyzer.tidy(val);
+        return val.isEmpty() ? defaultVal : val;
     }
 
 }
