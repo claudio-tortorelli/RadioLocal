@@ -95,8 +95,8 @@ Esempio di `radiolocal_schema.txt`:
 | `[jingle]` | `enabled`, `folder`, `random`, `frequency` (ogni quanti brani) |
 | `[weather]` | `enabled`, `apiKey` (OpenWeatherMap), `location`, `interval` (secondi di validità dei dati, minimo 600), `every` (minuti tra gli annunci) |
 | `[artist]` | `enabled` |
-| `[news]` | `enabled` |
-| `[announcements]` | `global_min_interval`, `artist_ttl`, `news_api_key` (NewsAPI), `news_interval` (tutti i tempi in secondi) |
+| `[news]` | `enabled`, `every`, `max_items`, `max_age_hours`, `exclude`, `jingle`, `sourceN_url`, `sourceN_title`, `sourceN_keywords`, `sourceN_max` |
+| `[announcements]` | `global_min_interval`, `artist_ttl` (tempi in secondi) |
 
 Gli annunci richiedono `enableSpeaker = true`.
 
@@ -115,6 +115,31 @@ Con `[weather] enabled = true` e una chiave [OpenWeatherMap](https://openweather
 - **Su richiesta:** `ESC + W` oppure "Meteo adesso" nel menu. Il brano si ferma, viene letto il meteo e poi riprende.
 
 La voce viene attivata anche con `enableSpeaker = false`; in quel caso i brani non vengono presentati.
+
+## Notizie
+
+Con `[news] enabled = true` la radio legge i titoli da feed RSS o Atom, senza chiavi API.
+
+```
+[news]
+enabled = true
+every = 60
+max_items = 3
+max_age_hours = 24
+exclude = oroscopo
+source1_title = Notizie dall'Italia
+source1_url = https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it
+source2_title = Notizie da Arezzo
+source2_url = https://arezzotv.it/index.php?option=com_yutub&view=rss
+source2_keywords = Arezzo | Saione
+```
+
+- Fino a 20 fonti (`source1` ... `source20`). `sourceN_url` può essere anche la pagina di un sito che dichiara un feed.
+- `sourceN_keywords` indica gli argomenti prioritari, in ordine di importanza. Vengono lette prima le notizie che li contengono, poi le altre dalla più recente, fino a `max_items`. Non escludono nulla.
+- `jingle` è lo stacco suonato prima e dopo le notizie (predefinito `./sounds/news.wav`, vuoto per disattivarlo).
+- Le notizie vanno in onda ogni `every` minuti (0 = a caso), oppure con `ESC + N` o "Notizie adesso" nel menu. Quelle già lette non vengono ripetute fino al riavvio.
+- Per cercare un argomento su Google News: `https://news.google.com/rss/search?q=Saione&hl=it&gl=IT&ceid=IT:it`.
+- Prima di diffondere le notizie in pubblico controllare le condizioni d'uso di ogni fonte.
 
 ## Voce Piper
 

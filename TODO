@@ -1,7 +1,5 @@
 todo
 -----------
-*speaker ollama utilizzo dei modelli ollama parlati
-
 *coda riproduzione su file log separato
 
 **rolling log
@@ -22,13 +20,9 @@ todo
 
 *play list virtuale preferiti
 
-*richiamare previsioni tempo o news in modo forzato
-
 *interfaccia web per lo stream
 
 *app android per sentire lo stream
-
-*meteo con provider su parsing arezzo meteo
 
 **editor di classificazione delle canzoni a db
 
@@ -38,12 +32,6 @@ todo
 
 **Aggiungere About con link a versioni pubblicate su repo github
 
-**Trovare il modo di rendere autoconsistente assistente vocale se su chiavetta
-
-**Valutazione alternativa vocale https://github.com/hcoles/voices
-
-**rifinire startup da linux
-
 **Config in CTUtils deve consentire anche il set dei valori e completare con il cast automatico ai vari tipi
 
 *Info su brano in dialogo specializzato e non su popup. Includere durata e path completo oltre alle info
@@ -51,10 +39,3 @@ todo
 *Dialogo che mostra la playlist corrente con i brani passati e futuri in programmazione e accanto durate quando sono programmate
 
 *I brani richiesti oltre ad essere riprodotti dovrebbero essere inseriti nella coda playlist in modo da poterli rieseguire tornando indietro
-
-**Rotazione log
-
-- rotazione log
-- meteo
-- review sistema di scansione ed estrazione dati sui brani
-- interfaccia web > stream

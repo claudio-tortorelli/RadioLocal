@@ -23,6 +23,7 @@ import claudiosoft.radiolocal.speaker.announcement.AnnouncementEngine;
 import claudiosoft.radiolocal.speaker.announcement.AnnouncementProvider;
 import claudiosoft.radiolocal.speaker.announcement.ArtistInfoProvider;
 import claudiosoft.radiolocal.speaker.announcement.NewsProvider;
+import claudiosoft.radiolocal.speaker.announcement.NewsSource;
 import claudiosoft.radiolocal.speaker.announcement.WeatherProvider;
 import claudiosoft.radiolocal.tray.TrayIconManager;
 import claudiosoft.radiolocal.ui.FolderPopup;
@@ -183,8 +184,9 @@ public class RadioLocal {
         // (enableSpeaker) e per il meteo, che usano un player separato
         boolean enableSpeaker = config.get("main", "enableSpeaker", "true").equalsIgnoreCase("true");
         boolean enableWeather = config.get("weather", "enabled", "true").equalsIgnoreCase("true");
+        boolean enableNews = isNewsEnabled();
         AudioPlayer speechPlayer = new JavaSoundAudioPlayer();
-        if (enableSpeaker || enableWeather) {
+        if (enableSpeaker || enableWeather || enableNews) {
             String speakerType = config.get("main", "speakerType", "marytts");
             try {
                 if (speakerType.equalsIgnoreCase("marytts")) {
@@ -219,16 +221,19 @@ public class RadioLocal {
             ));
         }
 
-        if (config.get("news", "enabled", "true").equalsIgnoreCase("true")) {
+        if (enableNews) {
             providers.add(new NewsProvider(
-                    config.get("announcements", "news_api_key", ""),
-                    config.getLong("announcements", "news_interval", "3600")
+                    newsSources(),
+                    NewsSource.parseList(config.get("news", "exclude", "")),
+                    config.getLong("news", "max_age_hours", "24"),
+                    newsJingle()
             ));
         }
 
         long globalMinInterval = config.getLong("announcements", "global_min_interval", "600");
         long weatherEveryMin = enableWeather ? config.getLong("weather", "every", "60") : 0;
-        announcementEngine = new AnnouncementEngine(providers, globalMinInterval, weatherEveryMin * 60);
+        long newsEveryMin = enableNews ? config.getLong("news", "every", "60") : 0;
+        announcementEngine = new AnnouncementEngine(providers, globalMinInterval, weatherEveryMin * 60, newsEveryMin * 60);
 
         JingleEngine jingleEngine = new JingleEngine(config);
 
@@ -474,12 +479,14 @@ public class RadioLocal {
 //            }
 //        });
 //
-//        trayManager.addMenuItem("Forza News", new java.awt.event.ActionListener() {
-//            @Override
-//            public void actionPerformed(java.awt.event.ActionEvent e) {
-//                service.forceNews();
-//            }
-//        });
+        if (isNewsEnabled()) {
+            trayManager.addMenuItem("Notizie adesso", new java.awt.event.ActionListener() {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    service.forceNews();
+                }
+            });
+        }
         trayManager.addMenuItem("Informazioni sul brano", new java.awt.event.ActionListener() {
             @Override
             public void actionPerformed(java.awt.event.ActionEvent e) {
@@ -555,6 +562,54 @@ public class RadioLocal {
             logger.error(ex.getMessage(), ex);
             return false;
         }
+    }
+
+    private static boolean isNewsEnabled() {
+        try {
+            return config.get("news", "enabled", "false").equalsIgnoreCase("true");
+        } catch (CTException ex) {
+            logger.error(ex.getMessage(), ex);
+            return false;
+        }
+    }
+
+    /**
+     * Stacco delle notizie; null se disattivato con "jingle =".
+     */
+    private static File newsJingle() throws CTException {
+        String path = config.get("news", "jingle", "./sounds/news.wav").trim();
+        if (path.isEmpty()) {
+            return null;
+        }
+        File file = new File(path);
+        if (!file.isFile()) {
+            logger.warn("Jingle delle notizie non trovato: " + path);
+        }
+        return file;
+    }
+
+    /**
+     * Le fonti della sezione [news]: source1_url, source2_url, ...
+     */
+    private static List<NewsSource> newsSources() throws CTException {
+        int defaultMax = config.getInt("news", "max_items", "3");
+        List<NewsSource> sources = new ArrayList<>();
+        for (int i = 1; i <= 20; i++) {
+            String key = "source" + i;
+            String url = config.get("news", key + "_url", "").trim();
+            if (url.isEmpty()) {
+                continue;
+            }
+            sources.add(new NewsSource(
+                    config.get("news", key + "_title", ""),
+                    url,
+                    NewsSource.parseList(config.get("news", key + "_keywords", "")),
+                    config.getInt("news", key + "_max", String.valueOf(defaultMax))));
+        }
+        if (sources.isEmpty()) {
+            logger.warn("Notizie attive ma nessuna fonte: aggiungere source1_url nella sezione [news]");
+        }
+        return sources;
     }
 
     private static void changeLibraryRoot(final Path root) {
@@ -766,6 +821,23 @@ public class RadioLocal {
                         # -----------------------------------------------------------------
                         [news]
                         enabled = false
+                        # annuncio ogni N minuti; 0 = a caso tra i brani
+                        every = 60
+                        # notizie lette per ogni fonte
+                        max_items = 3
+                        # ignora le notizie più vecchie
+                        max_age_hours = 24
+                        # parole da escludere, separate da |
+                        exclude = oroscopo
+                        # stacco prima e dopo le notizie (vuoto = nessuno)
+                        jingle = ./sounds/news.wav
+                        # fonti: feed RSS/Atom (o pagina di un sito che ne ha uno).
+                        # _keywords (facoltative, separate da |): argomenti da leggere per primi
+                        source1_title = Notizie dall'Italia
+                        source1_url = https://news.google.com/rss?hl=it&gl=IT&ceid=IT:it
+                        source2_title = Notizie da Arezzo
+                        source2_url = https://arezzotv.it/index.php?option=com_yutub&view=rss
+                        source2_keywords = Arezzo | Saione
                         """;
         String espeakPath = ExternalTools.isWindows()
                 ? "\"C:/Program Files/eSpeak NG/espeak-ng.exe\""

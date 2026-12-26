@@ -57,9 +57,9 @@ public class GlobalHotkeyManager implements NativeKeyListener {
         LOG.info("  ESC + I   -> informazioni / stato corrente");
 //        LOG.info("  ESC + R   -> apre pannello di richiesta");
         LOG.info("  ESC + W   -> meteo adesso");
+        LOG.info("  ESC + N   -> notizie adesso");
         //TODO restore
 //        LOG.info("  ESC + A   -> forza info artista");
-//        LOG.info("  ESC + N   -> forza news");
         LOG.info("  ESC + H   -> visualizza questo help");
         LOG.info("  ESC + Q   -> exit");
     }

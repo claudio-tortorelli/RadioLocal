@@ -15,4 +15,11 @@ public interface AnnouncementProvider {
      * @return testo da sintetizzare oppure {@code Optional.empty()}
      */
     java.util.Optional<String> getAnnouncement(Track currentTrack);
+
+    /**
+     * @return lo stacco da suonare prima e dopo l'annuncio, oppure null
+     */
+    default java.io.File jingle() {
+        return null;
+    }
 }

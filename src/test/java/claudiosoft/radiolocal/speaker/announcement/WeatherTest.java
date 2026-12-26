@@ -66,7 +66,7 @@ class WeatherTest {
     void scheduledWeatherFollowsItsInterval() {
         List<AnnouncementProvider> providers = new ArrayList<>();
         providers.add(new FakeWeather());
-        AnnouncementEngine engine = new AnnouncementEngine(providers, 600, 3600);
+        AnnouncementEngine engine = new AnnouncementEngine(providers, 600, 3600, 0);
         long start = System.currentTimeMillis() / 1000;
         assertTrue(!engine.maybeGenerate(null, start + 60).isPresent());
         assertTrue(engine.maybeGenerate(null, start + 3700).isPresent());

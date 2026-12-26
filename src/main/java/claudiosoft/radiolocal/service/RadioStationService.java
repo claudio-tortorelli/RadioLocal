@@ -159,10 +159,10 @@ public class RadioStationService {
                     }
 
                     if (announcementEngine != null && speaker != null) {
-                        Optional<String> announcement = announcementEngine.maybeGenerate(track);
+                        Optional<Announcement> announcement = announcementEngine.maybeGenerate(track);
                         if (announcement.isPresent()) {
-                            LOG.info("Generato annuncio automatico: " + announcement.get());
-                            say(announcement.get());
+                            LOG.info("Generato annuncio automatico: " + announcement.get().text());
+                            broadcast(announcement.get());
                         }
                     }
 
@@ -212,6 +212,23 @@ public class RadioStationService {
     // una frase alla volta; speak() ritorna a lettura finita
     private synchronized void say(String text) {
         speaker.speak(text);
+    }
+
+    // annuncio completo, con l'eventuale stacco prima e dopo
+    private synchronized void broadcast(Announcement announcement) throws InterruptedException {
+        playJingle(announcement.jingle());
+        say(announcement.text());
+        playJingle(announcement.jingle());
+    }
+
+    private void playJingle(File jingle) throws InterruptedException {
+        if (jingle == null) {
+            return;
+        }
+        speechPlayer.play(jingle);
+        while (speechPlayer.isPlaying()) {
+            Thread.sleep(50);
+        }
     }
 
     private void waitAnnouncement() throws InterruptedException {
@@ -343,22 +360,24 @@ public class RadioStationService {
      */
     private void announceNow(Class<? extends AnnouncementProvider> providerClass) {
         try {
-            Optional<String> text = announcementEngine.forceAnnouncement(providerClass, playlist.current());
-            if (!text.isPresent()) {
-                showBalloon("Annuncio non disponibile", "Controllare configurazione e connessione (dettagli nel log)");
+            Optional<Announcement> announcement = announcementEngine.forceAnnouncement(providerClass, playlist.current());
+            if (!announcement.isPresent()) {
+                showBalloon("Annuncio non disponibile", "Nessuna novità, oppure fonte non raggiungibile (dettagli nel log)");
                 return;
             }
-            LOG.info("Annuncio richiesto: " + text.get());
+            LOG.info("Annuncio richiesto: " + announcement.get().text());
             announcing.set(true);
             try {
                 player.pause();
-                say(text.get());
+                broadcast(announcement.get());
             } finally {
                 if (!paused.get()) {
                     player.resume();
                 }
                 announcing.set(false);
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         } catch (CTException | RuntimeException ex) {
             LOG.error("Errore durante l'annuncio", ex);
         }

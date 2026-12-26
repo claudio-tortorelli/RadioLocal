@@ -6,7 +6,7 @@ echo RadioLocal Packager
 rem Usa il primo parametro come versione; se manca, usa quella predefinita.
 set "TARGET=release/RadioLocal"
 set "VERSION=%~1"
-if not defined VERSION set "VERSION=1.3.0"
+if not defined VERSION set "VERSION=1.4.0"
 
 echo versione pacchettizzata %VERSION%
 
@@ -33,6 +33,7 @@ mkdir "%TARGET%/jre"
 mkdir "%TARGET%/splash"
 mkdir "%TARGET%/jingle"
 mkdir "%TARGET%/tts"
+mkdir "%TARGET%/sounds"
 
 echo Copia i file locali in dist.
 
@@ -82,6 +83,10 @@ if exist "jingle\" (
     robocopy "jingle" "%TARGET%\jingle" "*.*" /S
     if errorlevel 8 goto :copy_error
 )
+
+echo copia i suoni di servizio
+robocopy "sounds" "%TARGET%\sounds" "*.wav"
+if errorlevel 8 goto :copy_error
 
 echo copia la voce Piper
 if exist "tts\" (
